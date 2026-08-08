@@ -51,11 +51,11 @@ export default function ScoreReveal({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -18 }}
       transition={{ type: "spring", stiffness: 130, damping: 18, mass: 0.9 }}
-      className="flex min-h-[12.75rem] flex-col justify-center space-y-6"
+      className="flex min-h-[11rem] flex-col justify-center space-y-4 sm:space-y-5"
     >
-      <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.34em] text-white/55">Guess / Target</p>
-        <div className="font-display flex items-baseline gap-4 text-5xl font-black leading-none tracking-tight sm:text-6xl">
+      <div className="space-y-1">
+        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.3em] text-white/55">Guess / Target</p>
+        <div className="font-display flex flex-wrap items-baseline gap-2 text-2xl font-black leading-tight tracking-tight sm:text-3xl lg:text-4xl">
           <span className={guessToneClass}>
             {animateGuess ? (
               <AnimatedValue value={animatedGuessValue} formatter={guessFormatter} />
@@ -68,14 +68,14 @@ export default function ScoreReveal({
         </div>
       </div>
 
-      <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.34em] text-white/55">{tierLabel}</p>
-        <div className={`font-display text-6xl font-black leading-none tracking-tight sm:text-7xl ${scoreToneClass}`}>
+      <div className="space-y-1">
+        <p className="text-[0.68rem] font-semibold uppercase tracking-[0.3em] text-white/55">{tierLabel}</p>
+        <div className={`font-display text-4xl font-black leading-none tracking-tight sm:text-5xl lg:text-6xl ${scoreToneClass}`}>
           <AnimatedValue value={score} formatter={(value) => value} roundToInteger />
         </div>
       </div>
 
-      {remark ? <p className="max-w-lg text-sm leading-relaxed text-white/62 sm:text-base">{remark}</p> : null}
+      {remark ? <p className="max-w-lg text-xs leading-relaxed text-white/65 sm:text-sm">{remark}</p> : null}
     </motion.div>
   );
 }

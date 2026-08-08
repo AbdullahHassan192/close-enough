@@ -3,13 +3,27 @@
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
 import AngleMode from "@/components/modes/angle-mode";
+import BalanceMode from "@/components/modes/balance-mode";
+import CenterMode from "@/components/modes/center-mode";
+import PourMode from "@/components/modes/pour-mode";
 import SizeMode from "@/components/modes/size-mode";
 import SliderMode from "@/components/modes/slider-mode";
 import TimeMode from "@/components/modes/time-mode";
-import { createAngleTarget, createSizeTargetMultiplier, createSliderTarget, createTimeTargetSeconds } from "@/lib/game-utils";
+import {
+  createAngleTarget,
+  createBalanceWeightTarget,
+  createCenterTarget,
+  createPourTarget,
+  createSizeTargetMultiplier,
+  createSliderTarget,
+  createTimeTargetSeconds,
+} from "@/lib/game-utils";
 
 const modeOptions = [
   { key: "slider", label: "Slider Match" },
+  { key: "pour", label: "Volume Pour" },
+  { key: "center", label: "Center Spot" },
+  { key: "balance", label: "Balance Match" },
   { key: "angle", label: "Angle Match" },
   { key: "time", label: "Time Guess" },
   { key: "size", label: "Size Match" },
@@ -38,12 +52,24 @@ export default function GameSelectorApp({ initialTargets }) {
   }, [currentGameMode]);
 
   const activeMode = useMemo(() => {
+    if (currentGameMode === "pour") {
+      return <PourMode initialTarget={modeTargets.pour} />;
+    }
+
+    if (currentGameMode === "center") {
+      return <CenterMode initialTarget={modeTargets.center} />;
+    }
+
     if (currentGameMode === "angle") {
       return <AngleMode initialTarget={modeTargets.angle} />;
     }
 
     if (currentGameMode === "time") {
       return <TimeMode initialTarget={modeTargets.time} />;
+    }
+
+    if (currentGameMode === "balance") {
+      return <BalanceMode initialTarget={modeTargets.balance} />;
     }
 
     if (currentGameMode === "size") {
@@ -54,12 +80,24 @@ export default function GameSelectorApp({ initialTargets }) {
   }, [currentGameMode, modeTargets]);
 
   const createModeTarget = (modeKey) => {
+    if (modeKey === "pour") {
+      return createPourTarget();
+    }
+
+    if (modeKey === "center") {
+      return createCenterTarget();
+    }
+
     if (modeKey === "angle") {
       return createAngleTarget();
     }
 
     if (modeKey === "time") {
       return createTimeTargetSeconds();
+    }
+
+    if (modeKey === "balance") {
+      return createBalanceWeightTarget();
     }
 
     if (modeKey === "size") {
@@ -94,6 +132,15 @@ export default function GameSelectorApp({ initialTargets }) {
               transition={{ type: "spring", stiffness: 150, damping: 22, mass: 0.9 }}
               className="flex h-full flex-col items-center justify-center px-6 text-center"
             >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: "spring", stiffness: 180, damping: 22 }}
+                className="mb-4 flex items-center justify-center"
+              >
+                <img src="/logo.svg" alt="Close Enough Logo" className="h-12 w-12 rounded-xl shadow-lg ring-1 ring-white/20 sm:h-14 sm:w-14" />
+              </motion.div>
+
               <motion.p layoutId="brand-title" className="font-display text-[clamp(2.8rem,14vw,7rem)] leading-[0.9] tracking-[-0.055em] text-white">
                 CLOSE ENOUGH
               </motion.p>
@@ -122,9 +169,12 @@ export default function GameSelectorApp({ initialTargets }) {
               className="flex h-full min-h-0 flex-col gap-3 sm:gap-4"
             >
               <header className="relative z-30 flex items-center justify-between px-1 sm:px-2">
-                <motion.p layoutId="brand-title" className="font-display text-[1.1rem] leading-none tracking-[-0.045em] text-white sm:text-[1.35rem]">
-                  CLOSE ENOUGH
-                </motion.p>
+                <div className="flex items-center gap-2.5">
+                  <img src="/logo.svg" alt="Logo" className="h-6 w-6 rounded-lg ring-1 ring-white/20 sm:h-7 sm:w-7" />
+                  <motion.p layoutId="brand-title" className="font-display text-[1.1rem] leading-none tracking-[-0.045em] text-white sm:text-[1.35rem]">
+                    CLOSE ENOUGH
+                  </motion.p>
+                </div>
 
                 <div className="relative">
                   <motion.button

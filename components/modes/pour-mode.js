@@ -1,0 +1,401 @@
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useMemo, useRef, useState } from "react";
+import ScoreReveal from "@/components/score-reveal";
+import ModeShell from "@/components/modes/mode-shell";
+import {
+  GUESSING,
+  REVEALED,
+  createPourTarget,
+  getResultVisual,
+  scoreFromPourDifference,
+} from "@/lib/game-utils";
+
+export default function PourMode({ initialTarget }) {
+  const [mode, setMode] = useState(GUESSING);
+  const [targetConfig, setTargetConfig] = useState(initialTarget);
+  const [currentVol, setCurrentVol] = useState(0);
+  const [revealedVol, setRevealedVol] = useState(null);
+  const [score, setScore] = useState(null);
+  const [flashKey, setFlashKey] = useState(0);
+  const [isPouring, setIsPouring] = useState(false);
+  const [wavePhase, setWavePhase] = useState(0);
+
+  const frameRef = useRef(null);
+  const lastTsRef = useRef(0);
+  const volRef = useRef(0);
+  const isPouringRef = useRef(false);
+
+  const resultVisual = useMemo(() => {
+    if (score === null) return null;
+    return getResultVisual(score);
+  }, [score]);
+
+  const isGuessing = mode === GUESSING;
+  const { capacity, targetVolume, containerStyle } = targetConfig;
+
+  useEffect(() => {
+    volRef.current = currentVol;
+  }, [currentVol]);
+
+  useEffect(() => {
+    isPouringRef.current = isPouring;
+  }, [isPouring]);
+
+  useEffect(() => {
+    return () => {
+      if (frameRef.current) {
+        cancelAnimationFrame(frameRef.current);
+      }
+    };
+  }, []);
+
+  const stopPouring = () => {
+    if (frameRef.current) {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
+    }
+    setIsPouring(false);
+  };
+
+  const finalizePour = () => {
+    if (!isGuessing || !isPouringRef.current) return;
+    stopPouring();
+
+    const finalVol = Math.round(volRef.current);
+    const finalScore = scoreFromPourDifference(targetVolume, finalVol, capacity);
+
+    setRevealedVol(finalVol);
+    setScore(finalScore);
+    setMode(REVEALED);
+    setFlashKey((current) => current + 1);
+  };
+
+  const tickPour = (timestamp) => {
+    if (!lastTsRef.current) lastTsRef.current = timestamp;
+    const deltaSeconds = (timestamp - lastTsRef.current) / 1000;
+    lastTsRef.current = timestamp;
+
+    // Pour speed: fills container in ~3.6 seconds
+    const pourSpeed = capacity / 3.6;
+
+    setCurrentVol((prev) => Math.min(capacity, prev + pourSpeed * deltaSeconds));
+    setWavePhase((prev) => (prev + deltaSeconds * 12) % (Math.PI * 2));
+
+    if (volRef.current < capacity && isPouringRef.current) {
+      frameRef.current = requestAnimationFrame(tickPour);
+    } else if (volRef.current >= capacity) {
+      finalizePour();
+    }
+  };
+
+  const startPouring = (event) => {
+    if (!isGuessing || isPouring) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setIsPouring(true);
+    lastTsRef.current = 0;
+    frameRef.current = requestAnimationFrame(tickPour);
+  };
+
+  const onPourPointerUp = (event) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    finalizePour();
+  };
+
+  const resetRound = () => {
+    stopPouring();
+    setTargetConfig(createPourTarget());
+    setCurrentVol(0);
+    setRevealedVol(null);
+    setScore(null);
+    setMode(GUESSING);
+    lastTsRef.current = 0;
+    volRef.current = 0;
+    setWavePhase(0);
+  };
+
+  const displayVol = isGuessing ? currentVol : revealedVol;
+  const fillFraction = Math.min(1, (displayVol ?? 0) / capacity);
+
+  // Vessel Geometry Parameters
+  // viewBox: 0 0 260 280
+  const topY = 60;
+  const botY = 250;
+  const vesselH = botY - topY; // 190px usable height
+
+  // Container Glass Outer Path and Inner Clip Path
+  let glassOuterPath = "";
+  let innerCavityPath = "";
+  let capacityTickX = 180;
+
+  if (containerStyle === 0) {
+    // Beaker (Straight sides with top lip)
+    glassOuterPath = `M 50 50 L 50 60 L 60 60 L 60 250 A 10 10 0 0 0 70 260 L 170 260 A 10 10 0 0 0 180 250 L 180 60 L 190 60 L 190 50 Z`;
+    innerCavityPath = `M 60 55 L 60 250 A 10 10 0 0 0 70 260 L 170 260 A 10 10 0 0 0 180 250 L 180 55 Z`;
+    capacityTickX = 180;
+  } else if (containerStyle === 1) {
+    // Conical Flask (Erlenmeyer: narrow neck at top, wide slanted base)
+    glassOuterPath = `M 100 50 L 100 80 L 50 240 A 12 12 0 0 0 62 255 L 178 255 A 12 12 0 0 0 190 240 L 140 80 L 140 50 Z`;
+    innerCavityPath = `M 102 52 L 102 80 L 52 240 A 12 12 0 0 0 64 252 L 176 252 A 12 12 0 0 0 188 240 L 138 80 L 138 52 Z`;
+    capacityTickX = 140;
+  } else {
+    // Tall Cylinder (Slim)
+    glassOuterPath = `M 75 40 L 75 50 L 82 50 L 82 250 A 8 8 0 0 0 90 258 L 150 258 A 8 8 0 0 0 158 250 L 158 50 L 165 50 L 165 40 Z`;
+    innerCavityPath = `M 82 48 L 82 250 A 8 8 0 0 0 90 258 L 150 258 A 8 8 0 0 0 158 250 L 158 48 Z`;
+    capacityTickX = 158;
+  }
+
+  // Calculate current liquid surface Y
+  const liquidY = botY - fillFraction * vesselH;
+  const targetY = botY - (targetVolume / capacity) * vesselH;
+
+  // Calculate wall width at liquidY for surface wave
+  let leftWallX = 60;
+  let rightWallX = 180;
+
+  if (containerStyle === 0) {
+    leftWallX = 60;
+    rightWallX = 180;
+  } else if (containerStyle === 1) {
+    if (liquidY >= 80) {
+      const t = (liquidY - 80) / (240 - 80);
+      leftWallX = 100 - t * 50;
+      rightWallX = 140 + t * 50;
+    } else {
+      leftWallX = 100;
+      rightWallX = 140;
+    }
+  } else {
+    leftWallX = 82;
+    rightWallX = 158;
+  }
+
+  // Wave path for organic liquid surface (spans full canvas width so clipPath fills entire vessel base)
+  const waveAmplitude = isPouring ? 3.5 : 0;
+  const w1 = Math.sin(wavePhase) * waveAmplitude;
+  const w2 = Math.cos(wavePhase * 1.3) * waveAmplitude;
+
+  const surfaceWavePath = `
+    M -20 ${liquidY}
+    Q 65 ${liquidY + w1}, 130 ${liquidY}
+    T 280 ${liquidY + w2}
+    L 280 ${botY + 30}
+    L -20 ${botY + 30}
+    Z
+  `;
+
+  // Measurement Ticks Generation (Revealed)
+  const numTicks = 5;
+  const ticks = useMemo(() => {
+    const list = [];
+    for (let i = 1; i <= numTicks; i++) {
+      const volMark = Math.round((capacity / numTicks) * i);
+      const markY = botY - (volMark / capacity) * vesselH;
+      list.push({ volMark, markY });
+    }
+    return list;
+  }, [capacity, botY, vesselH]);
+
+  const leftContent = (
+    <AnimatePresence mode="wait">
+      {isGuessing ? (
+        <motion.div
+          key="pour-guessing"
+          initial={{ opacity: 0, y: 26 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -20 }}
+          transition={{ type: "spring", stiffness: 140, damping: 20, mass: 0.95 }}
+          className="space-y-6"
+        >
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-white/45">Target Volume</p>
+            <p className="font-display text-[clamp(2.8rem,11vw,5.5rem)] font-black leading-[0.92] tracking-tight text-white">
+              {targetVolume} mL
+            </p>
+          </div>
+
+          <p className="max-w-md text-sm text-white/55 sm:text-base">
+            Hold the pour button to stream liquid into the glass. Release when you estimate you've reached {targetVolume} mL.
+          </p>
+        </motion.div>
+      ) : (
+        <ScoreReveal
+          targetDisplay={`${targetVolume} mL`}
+          guessDisplay={`${revealedVol} mL`}
+          score={score}
+          scoreToneClass={resultVisual?.scoreClass}
+          guessToneClass={resultVisual?.guessClass}
+          tierLabel={resultVisual?.label}
+          remark={resultVisual?.remark}
+        />
+      )}
+    </AnimatePresence>
+  );
+
+  const rightContent = (
+    <>
+      <div className="space-y-3">
+        <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/50">
+          {isGuessing ? "Hold Button To Pour" : "Volume Measurement"}
+        </p>
+
+        {/* Vessel SVG Arena */}
+        <div className="relative mx-auto flex h-[16rem] w-full max-w-[19rem] select-none items-center justify-center overflow-hidden rounded-[1.8rem] border border-white/10 bg-white/[0.02] sm:h-[17.5rem] sm:max-w-[21rem]">
+          <svg viewBox="0 0 260 280" className="h-full w-full">
+            <defs>
+              {/* Liquid Cyan Gradient */}
+              <linearGradient id="liquidGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.9" />
+                <stop offset="50%" stopColor="#0284c7" stopOpacity="0.95" />
+                <stop offset="100%" stopColor="#0369a1" stopOpacity="1" />
+              </linearGradient>
+
+              {/* Stream Gradient */}
+              <linearGradient id="streamGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#7dd3fc" stopOpacity="0.9" />
+                <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.95" />
+              </linearGradient>
+
+              {/* Glass Reflection */}
+              <linearGradient id="glassGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="rgba(255,255,255,0.18)" />
+                <stop offset="20%" stopColor="rgba(255,255,255,0.04)" />
+                <stop offset="80%" stopColor="rgba(255,255,255,0.02)" />
+                <stop offset="100%" stopColor="rgba(255,255,255,0.15)" />
+              </linearGradient>
+
+              {/* Inner Cavity Clip Path to constrain liquid perfectly inside glass walls */}
+              <clipPath id="innerCavityClip">
+                <path d={innerCavityPath} />
+              </clipPath>
+            </defs>
+
+            {/* Tap Nozzle at top */}
+            <rect x="110" y="10" width="20" height="15" rx="3" fill="#94a3b8" />
+            <rect x="115" y="25" width="10" height="10" rx="2" fill="#64748b" />
+
+            {/* Animated Pouring Liquid Stream */}
+            {isPouring && fillFraction < 1 ? (
+              <g>
+                <rect x="117" y="35" width="6" height={liquidY - 35} fill="url(#streamGrad)" />
+                {/* Ripple splash effect on liquid surface */}
+                <circle cx="120" cy={liquidY} r="9" fill="none" stroke="#7dd3fc" strokeWidth="2" className="animate-ping opacity-75" />
+              </g>
+            ) : null}
+
+            {/* Container Glass Outer Body Fill */}
+            <path d={glassOuterPath} fill="url(#glassGrad)" />
+
+            {/* Liquid Fill Clipped Perfectly Inside Vessel Cavity */}
+            <g clipPath="url(#innerCavityClip)">
+              {fillFraction > 0.005 ? (
+                <g>
+                  <path d={surfaceWavePath} fill="url(#liquidGrad)" />
+                  {/* Surface highlight line */}
+                  <line
+                    x1={leftWallX}
+                    y1={liquidY}
+                    x2={rightWallX}
+                    y2={liquidY}
+                    stroke="#bae6fd"
+                    strokeWidth="2.5"
+                    strokeOpacity="0.8"
+                  />
+                  {/* Animated Rising Bubbles */}
+                  {isPouring ? (
+                    <g>
+                      <circle cx="105" cy={liquidY + 25} r="2.5" fill="#e0f2fe" opacity="0.6" className="animate-bounce" />
+                      <circle cx="135" cy={liquidY + 45} r="3" fill="#e0f2fe" opacity="0.7" className="animate-pulse" />
+                      <circle cx="118" cy={liquidY + 15} r="2" fill="#e0f2fe" opacity="0.8" />
+                    </g>
+                  ) : null}
+                </g>
+              ) : null}
+            </g>
+
+            {/* Glass Container Outer Outline */}
+            <path d={glassOuterPath} fill="none" stroke="rgba(255, 255, 255, 0.4)" strokeWidth="2.5" strokeLinejoin="round" />
+
+            {/* Top Capacity Marking (Always visible during guessing) */}
+            <g>
+              <line x1={capacityTickX} y1={topY} x2={capacityTickX + 12} y2={topY} stroke="rgba(255,255,255,0.7)" strokeWidth="2" />
+              <text x={capacityTickX + 16} y={topY + 4} fill="rgba(255,255,255,0.85)" fontSize="10" fontWeight="bold">
+                {capacity} mL
+              </text>
+            </g>
+
+            {/* Measurement Ticks (Revealed on lock in) */}
+            {!isGuessing ? (
+              <g>
+                {ticks.map(({ volMark, markY }) => (
+                  <g key={volMark}>
+                    <line x1="50" y1={markY} x2="62" y2={markY} stroke="rgba(255, 255, 255, 0.6)" strokeWidth="1.5" />
+                    <text x="44" y={markY + 3} fill="rgba(255, 255, 255, 0.65)" fontSize="9" fontWeight="bold" textAnchor="end">
+                      {volMark}
+                    </text>
+                  </g>
+                ))}
+              </g>
+            ) : null}
+
+            {/* Target Line (Revealed on lock in) */}
+            {!isGuessing ? (
+              <g>
+                <line
+                  x1="45"
+                  y1={targetY}
+                  x2="195"
+                  y2={targetY}
+                  stroke="#34d399"
+                  strokeWidth="2"
+                  strokeDasharray="4 3"
+                />
+                <rect x="197" y={targetY - 9} width="48" height="18" rx="4" fill="#34d399" />
+                <text x="221" y={targetY + 3} fill="#000" fontSize="9" fontWeight="900" textAnchor="middle">
+                  {targetVolume}mL
+                </text>
+              </g>
+            ) : null}
+          </svg>
+        </div>
+      </div>
+
+      <AnimatePresence mode="wait" initial={false}>
+        {isGuessing ? (
+          <motion.button
+            key="pour-button"
+            type="button"
+            onPointerDown={startPouring}
+            onPointerUp={onPourPointerUp}
+            onPointerCancel={onPourPointerUp}
+            onBlur={finalizePour}
+            onContextMenu={(e) => e.preventDefault()}
+            animate={{ scale: isPouring ? 1.02 : 1 }}
+            transition={{ type: "spring", stiffness: 240, damping: 20, mass: 0.7 }}
+            className="font-display h-14 w-full rounded-2xl bg-white text-[0.9rem] font-black uppercase tracking-[0.14em] text-black touch-none select-none [-webkit-user-select:none] [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent] sm:h-16 sm:text-base"
+          >
+            <span className="pointer-events-none">{isPouring ? "Pouring Liquid..." : "Hold To Pour"}</span>
+          </motion.button>
+        ) : (
+          <motion.button
+            key="pour-retry"
+            type="button"
+            onClick={resetRound}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.985, y: 0 }}
+            transition={{ type: "spring", stiffness: 280, damping: 20, mass: 0.7 }}
+            className="font-display h-14 w-full rounded-2xl bg-white text-[0.9rem] font-black uppercase tracking-[0.14em] text-black sm:h-16 sm:text-base"
+          >
+            Try Again
+          </motion.button>
+        )}
+      </AnimatePresence>
+    </>
+  );
+
+  return <ModeShell flashKey={flashKey} tone={resultVisual?.tier ?? null} leftContent={leftContent} rightContent={rightContent} />;
+}

@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import GameSelectorApp from "@/components/game-selector-app";
+import { createCenterTarget, createPourTarget } from "@/lib/game-utils";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +22,21 @@ function createInitialSizeTarget() {
   return randomInt(130, 351) / 100;
 }
 
+function createInitialBalanceTarget() {
+  const dLeft = 80;
+  const mLeft = randomInt(30, 81);
+  const mRight = randomInt(30, 81);
+  const targetDRight = (mLeft * dLeft) / mRight;
+  return { mLeft, mRight, dLeft, targetDRight };
+}
+
 export default function Home() {
   const initialTargets = {
     slider: createInitialSliderTarget(),
+    pour: createPourTarget(),
+    center: createCenterTarget(),
     angle: randomInt(0, 360),
+    balance: createInitialBalanceTarget(),
     time: createInitialTimeTarget(),
     size: createInitialSizeTarget(),
   };
