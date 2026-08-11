@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import AngleMode from "@/components/modes/angle-mode";
 import BalanceMode from "@/components/modes/balance-mode";
 import CenterMode from "@/components/modes/center-mode";
@@ -9,6 +9,7 @@ import PourMode from "@/components/modes/pour-mode";
 import SizeMode from "@/components/modes/size-mode";
 import SliderMode from "@/components/modes/slider-mode";
 import TimeMode from "@/components/modes/time-mode";
+import RoundOrchestrator from "@/components/round-orchestrator";
 import {
   createAngleTarget,
   createBalanceWeightTarget,
@@ -33,7 +34,6 @@ export default function GameSelectorApp({ initialTargets }) {
   const [currentGameMode, setCurrentGameMode] = useState("slider");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
-  const [modeTargets, setModeTargets] = useState(initialTargets);
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -51,35 +51,7 @@ export default function GameSelectorApp({ initialTargets }) {
     return modeOptions.find((option) => option.key === currentGameMode)?.label ?? "Slider Match";
   }, [currentGameMode]);
 
-  const activeMode = useMemo(() => {
-    if (currentGameMode === "pour") {
-      return <PourMode initialTarget={modeTargets.pour} />;
-    }
-
-    if (currentGameMode === "center") {
-      return <CenterMode initialTarget={modeTargets.center} />;
-    }
-
-    if (currentGameMode === "angle") {
-      return <AngleMode initialTarget={modeTargets.angle} />;
-    }
-
-    if (currentGameMode === "time") {
-      return <TimeMode initialTarget={modeTargets.time} />;
-    }
-
-    if (currentGameMode === "balance") {
-      return <BalanceMode initialTarget={modeTargets.balance} />;
-    }
-
-    if (currentGameMode === "size") {
-      return <SizeMode initialTarget={modeTargets.size} />;
-    }
-
-    return <SliderMode initialTarget={modeTargets.slider} />;
-  }, [currentGameMode, modeTargets]);
-
-  const createModeTarget = (modeKey) => {
+  const createModeTarget = useCallback((modeKey) => {
     if (modeKey === "pour") {
       return createPourTarget();
     }
@@ -105,16 +77,46 @@ export default function GameSelectorApp({ initialTargets }) {
     }
 
     return createSliderTarget();
-  };
+  }, []);
+
+  const renderMode = useCallback(
+    (target, onRoundComplete, onNextRound, nextRoundLabel) => {
+      const mode = currentGameMode;
+
+      if (mode === "pour") {
+        return <PourMode initialTarget={target} onRoundComplete={onRoundComplete} onNextRound={onNextRound} nextRoundLabel={nextRoundLabel} />;
+      }
+
+      if (mode === "center") {
+        return <CenterMode initialTarget={target} onRoundComplete={onRoundComplete} onNextRound={onNextRound} nextRoundLabel={nextRoundLabel} />;
+      }
+
+      if (mode === "angle") {
+        return <AngleMode initialTarget={target} onRoundComplete={onRoundComplete} onNextRound={onNextRound} nextRoundLabel={nextRoundLabel} />;
+      }
+
+      if (mode === "time") {
+        return <TimeMode initialTarget={target} onRoundComplete={onRoundComplete} onNextRound={onNextRound} nextRoundLabel={nextRoundLabel} />;
+      }
+
+      if (mode === "balance") {
+        return <BalanceMode initialTarget={target} onRoundComplete={onRoundComplete} onNextRound={onNextRound} nextRoundLabel={nextRoundLabel} />;
+      }
+
+      if (mode === "size") {
+        return <SizeMode initialTarget={target} onRoundComplete={onRoundComplete} onNextRound={onNextRound} nextRoundLabel={nextRoundLabel} />;
+      }
+
+      return <SliderMode initialTarget={target} onRoundComplete={onRoundComplete} onNextRound={onNextRound} nextRoundLabel={nextRoundLabel} />;
+    },
+    [currentGameMode]
+  );
+
+  const createTargetForCurrentMode = useCallback(() => {
+    return createModeTarget(currentGameMode);
+  }, [currentGameMode, createModeTarget]);
 
   const selectMode = (modeKey) => {
-    if (modeKey !== currentGameMode) {
-      setModeTargets((previous) => ({
-        ...previous,
-        [modeKey]: createModeTarget(modeKey),
-      }));
-    }
-
     setCurrentGameMode(modeKey);
     setIsMenuOpen(false);
   };
@@ -259,7 +261,11 @@ export default function GameSelectorApp({ initialTargets }) {
                   transition={{ type: "spring", stiffness: 140, damping: 20, mass: 0.9 }}
                   className="min-h-0 flex-1"
                 >
-                  {activeMode}
+                  <RoundOrchestrator
+                    modeKey={currentGameMode}
+                    createTarget={createTargetForCurrentMode}
+                    renderMode={renderMode}
+                  />
                 </motion.div>
               </AnimatePresence>
             </motion.section>

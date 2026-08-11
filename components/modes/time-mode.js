@@ -13,7 +13,7 @@ import {
   scoreFromTimeDifferenceMs,
 } from "@/lib/game-utils";
 
-export default function TimeMode({ initialTarget }) {
+export default function TimeMode({ initialTarget, onRoundComplete, onNextRound, nextRoundLabel }) {
   const [mode, setMode] = useState(GUESSING);
   const [targetSeconds, setTargetSeconds] = useState(initialTarget);
   const [heldSeconds, setHeldSeconds] = useState(null);
@@ -46,6 +46,7 @@ export default function TimeMode({ initialTarget }) {
     setMode(REVEALED);
     setIsHolding(false);
     setFlashKey((current) => current + 1);
+    onRoundComplete?.({ score: finalScore, guessDisplay: elapsedSeconds.toFixed(2) + 's', targetDisplay: targetSeconds.toFixed(2) + 's' });
   };
 
   const startHold = (event) => {
@@ -148,7 +149,21 @@ export default function TimeMode({ initialTarget }) {
       </div>
 
       <AnimatePresence mode="wait" initial={false}>
-        {!isGuessing ? (
+        {isGuessing ? (
+          <div className="h-16 sm:h-[4.5rem]" />
+        ) : onNextRound ? (
+          <motion.button
+            key="time-next"
+            type="button"
+            onClick={onNextRound}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.985, y: 0 }}
+            transition={{ type: "spring", stiffness: 280, damping: 20, mass: 0.7 }}
+            className="font-display h-16 w-full rounded-2xl bg-white text-base font-black uppercase tracking-[0.14em] text-black sm:h-[4.5rem] sm:text-lg"
+          >
+            {nextRoundLabel}
+          </motion.button>
+        ) : !onRoundComplete ? (
           <motion.button
             key="time-retry"
             type="button"
@@ -160,9 +175,7 @@ export default function TimeMode({ initialTarget }) {
           >
             Try Again
           </motion.button>
-        ) : (
-          <div className="h-16 sm:h-[4.5rem]" />
-        )}
+        ) : null}
       </AnimatePresence>
     </>
   );
