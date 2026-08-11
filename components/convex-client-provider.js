@@ -17,8 +17,9 @@ export default function ConvexClientProvider({ children }) {
       console.warn("Convex React Client: NEXT_PUBLIC_CONVEX_URL is not defined.");
       return null;
     }
+    const cleanUrl = convexUrl.trim().replace(/\/+$/, "");
     try {
-      return new ConvexReactClient(convexUrl);
+      return new ConvexReactClient(cleanUrl);
     } catch (e) {
       console.error("Convex React Client initialization error:", e);
       return null;
