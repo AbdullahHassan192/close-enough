@@ -11,7 +11,7 @@ function calculateScore(target, guess) {
   return clampScore(100 - Math.abs(target - guess));
 }
 
-export default function SliderMode({ initialTarget }) {
+export default function SliderMode({ initialTarget, onRoundComplete, onNextRound, nextRoundLabel }) {
   const [mode, setMode] = useState(GUESSING);
   const [target, setTarget] = useState(initialTarget);
   const [guess, setGuess] = useState(50);
@@ -37,6 +37,7 @@ export default function SliderMode({ initialTarget }) {
     setScore(finalScore);
     setMode(REVEALED);
     setFlashKey((current) => current + 1);
+    onRoundComplete?.({ score: finalScore, guessDisplay: String(finalGuess), targetDisplay: String(target) });
   };
 
   const resetRound = () => {
@@ -84,8 +85,17 @@ export default function SliderMode({ initialTarget }) {
   const rightContent = (
     <>
       <div>
-        <p className="mb-4 text-xs font-semibold uppercase tracking-[0.3em] text-white/50">Your Position</p>
-        <GuessSlider value={guess} onChange={setGuess} disabled={!isGuessing} />
+        <p className="mb-4 text-xs font-semibold uppercase tracking-[0.3em] text-white/50">
+          {isGuessing ? "Your Position" : "Position Comparison"}
+        </p>
+        <GuessSlider
+          value={isGuessing ? guess : (revealedGuess ?? guess)}
+          onChange={setGuess}
+          disabled={!isGuessing}
+          target={target}
+          isRevealed={!isGuessing}
+          barClass={resultVisual?.lineClass ?? "bg-white"}
+        />
       </div>
 
       <AnimatePresence mode="wait" initial={false}>
@@ -101,7 +111,19 @@ export default function SliderMode({ initialTarget }) {
           >
             Lock It In
           </motion.button>
-        ) : (
+        ) : onNextRound ? (
+          <motion.button
+            key="slider-next"
+            type="button"
+            onClick={onNextRound}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.985, y: 0 }}
+            transition={{ type: "spring", stiffness: 280, damping: 20, mass: 0.7 }}
+            className="font-display h-16 w-full rounded-2xl bg-white text-base font-black uppercase tracking-[0.14em] text-black sm:h-[4.5rem] sm:text-lg"
+          >
+            {nextRoundLabel}
+          </motion.button>
+        ) : !onRoundComplete ? (
           <motion.button
             key="slider-retry"
             type="button"
@@ -113,7 +135,7 @@ export default function SliderMode({ initialTarget }) {
           >
             Try Again
           </motion.button>
-        )}
+        ) : null}
       </AnimatePresence>
     </>
   );

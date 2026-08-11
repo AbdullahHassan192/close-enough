@@ -21,7 +21,7 @@ function coordsFromPointer(event, containerElement, size) {
   return { x: Math.round(x), y: Math.round(y) };
 }
 
-export default function CenterMode({ initialTarget }) {
+export default function CenterMode({ initialTarget, onRoundComplete, onNextRound, nextRoundLabel }) {
   const [mode, setMode] = useState(GUESSING);
   const [targetConfig, setTargetConfig] = useState(initialTarget);
   const [guessPos, setGuessPos] = useState({ x: 130, y: 130 });
@@ -51,6 +51,7 @@ export default function CenterMode({ initialTarget }) {
     setScore(finalScore);
     setMode(REVEALED);
     setFlashKey((current) => current + 1);
+    onRoundComplete?.({ score: finalScore, guessDisplay: '(' + guessPos.x + ', ' + guessPos.y + ')', targetDisplay: '(' + cx + ', ' + cy + ')' });
   };
 
   const resetRound = () => {
@@ -161,18 +162,18 @@ export default function CenterMode({ initialTarget }) {
                 y1={activePos.y}
                 x2={cx}
                 y2={cy}
-                stroke="#34d399"
+                stroke={resultVisual?.hexColor ?? "rgba(255, 255, 255, 0.6)"}
                 strokeWidth="2"
                 strokeDasharray="4 4"
               />
             ) : null}
 
-            {/* True Centroid Marker (Revealed) */}
+            {/* True Centroid Target Ghost Marker (Revealed) */}
             {!isGuessing ? (
               <g>
-                <circle cx={cx} cy={cy} r="14" fill="none" stroke="#34d399" strokeWidth="2.5" className="animate-ping opacity-40" />
-                <circle cx={cx} cy={cy} r="6" fill="#34d399" />
-                <circle cx={cx} cy={cy} r="11" fill="none" stroke="#34d399" strokeWidth="1.8" />
+                <circle cx={cx} cy={cy} r="14" fill="none" stroke="rgba(255, 255, 255, 0.75)" strokeWidth="2" strokeDasharray="4 3" />
+                <circle cx={cx} cy={cy} r="3" fill="#ffffff" />
+                <circle cx={cx} cy={cy} r="8" fill="none" stroke="rgba(255, 255, 255, 0.5)" strokeWidth="1.5" />
               </g>
             ) : null}
 
@@ -184,14 +185,33 @@ export default function CenterMode({ initialTarget }) {
                 cy={activePos.y}
                 r="16"
                 fill="none"
-                stroke={isGuessing ? "rgba(255, 255, 255, 0.3)" : "rgba(255, 255, 255, 0.5)"}
-                strokeWidth="1.5"
+                stroke={isGuessing ? "rgba(255, 255, 255, 0.3)" : (resultVisual?.hexColor ?? "white")}
+                strokeWidth="1.8"
               />
               {/* Crosshair lines */}
-              <line x1={activePos.x - 10} y1={activePos.y} x2={activePos.x + 10} y2={activePos.y} stroke="white" strokeWidth="1.5" />
-              <line x1={activePos.x} y1={activePos.y - 10} x2={activePos.x} y2={activePos.y + 10} stroke="white" strokeWidth="1.5" />
+              <line
+                x1={activePos.x - 10}
+                y1={activePos.y}
+                x2={activePos.x + 10}
+                y2={activePos.y}
+                stroke={isGuessing ? "white" : (resultVisual?.hexColor ?? "white")}
+                strokeWidth="1.8"
+              />
+              <line
+                x1={activePos.x}
+                y1={activePos.y - 10}
+                x2={activePos.x}
+                y2={activePos.y + 10}
+                stroke={isGuessing ? "white" : (resultVisual?.hexColor ?? "white")}
+                strokeWidth="1.8"
+              />
               {/* Center point */}
-              <circle cx={activePos.x} cy={activePos.y} r="3.5" fill="white" />
+              <circle
+                cx={activePos.x}
+                cy={activePos.y}
+                r="3.5"
+                fill={isGuessing ? "white" : (resultVisual?.hexColor ?? "white")}
+              />
             </g>
           </svg>
         </div>
@@ -210,7 +230,19 @@ export default function CenterMode({ initialTarget }) {
           >
             Lock It In
           </motion.button>
-        ) : (
+        ) : onNextRound ? (
+          <motion.button
+            key="center-next"
+            type="button"
+            onClick={onNextRound}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.985, y: 0 }}
+            transition={{ type: "spring", stiffness: 280, damping: 20, mass: 0.7 }}
+            className="font-display h-14 w-full rounded-2xl bg-white text-[0.9rem] font-black uppercase tracking-[0.14em] text-black sm:h-16 sm:text-base"
+          >
+            {nextRoundLabel}
+          </motion.button>
+        ) : !onRoundComplete ? (
           <motion.button
             key="center-retry"
             type="button"
@@ -222,7 +254,7 @@ export default function CenterMode({ initialTarget }) {
           >
             Try Again
           </motion.button>
-        )}
+        ) : null}
       </AnimatePresence>
     </>
   );

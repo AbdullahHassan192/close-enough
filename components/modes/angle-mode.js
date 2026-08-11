@@ -24,7 +24,7 @@ function angleFromPointer(event, dialElement) {
   return (degrees + 90 + 360) % 360;
 }
 
-export default function AngleMode({ initialTarget }) {
+export default function AngleMode({ initialTarget, onRoundComplete, onNextRound, nextRoundLabel }) {
   const [mode, setMode] = useState(GUESSING);
   const [targetAngle, setTargetAngle] = useState(initialTarget);
   const [guessAngle, setGuessAngle] = useState(0);
@@ -53,6 +53,7 @@ export default function AngleMode({ initialTarget }) {
     setScore(finalScore);
     setMode(REVEALED);
     setFlashKey((current) => current + 1);
+    onRoundComplete?.({ score: finalScore, guessDisplay: finalGuess + '°', targetDisplay: targetAngle + '°' });
   };
 
   const resetRound = () => {
@@ -155,9 +156,8 @@ export default function AngleMode({ initialTarget }) {
 
           <div className="absolute left-1/2 top-1/2 h-0 w-0">
             <motion.div
-              className={`absolute left-[-0.2rem] top-[-6.6rem] h-[6.6rem] w-[0.4rem] rounded-full ${
-                isGuessing ? "bg-white/90" : resultVisual?.lineClass ?? "bg-white"
-              }`}
+              className={`absolute left-[-0.2rem] top-[-6.6rem] h-[6.6rem] w-[0.4rem] rounded-full ${isGuessing ? "bg-white/90" : resultVisual?.lineClass ?? "bg-white"
+                }`}
               animate={{ rotate: displayGuessAngle ?? 0 }}
               transition={{ type: "spring", stiffness: 240, damping: 22, mass: 0.75 }}
               style={{ transformOrigin: "50% 100%" }}
@@ -181,7 +181,19 @@ export default function AngleMode({ initialTarget }) {
           >
             Lock It In
           </motion.button>
-        ) : (
+        ) : onNextRound ? (
+          <motion.button
+            key="angle-next"
+            type="button"
+            onClick={onNextRound}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.985, y: 0 }}
+            transition={{ type: "spring", stiffness: 280, damping: 20, mass: 0.7 }}
+            className="font-display h-14 w-full rounded-2xl bg-white text-[0.9rem] font-black uppercase tracking-[0.14em] text-black sm:h-16 sm:text-base"
+          >
+            {nextRoundLabel}
+          </motion.button>
+        ) : !onRoundComplete ? (
           <motion.button
             key="angle-retry"
             type="button"
@@ -193,7 +205,7 @@ export default function AngleMode({ initialTarget }) {
           >
             Try Again
           </motion.button>
-        )}
+        ) : null}
       </AnimatePresence>
     </>
   );

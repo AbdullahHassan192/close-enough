@@ -12,7 +12,7 @@ import {
   scoreFromPourDifference,
 } from "@/lib/game-utils";
 
-export default function PourMode({ initialTarget }) {
+export default function PourMode({ initialTarget, onRoundComplete, onNextRound, nextRoundLabel }) {
   const [mode, setMode] = useState(GUESSING);
   const [targetConfig, setTargetConfig] = useState(initialTarget);
   const [currentVol, setCurrentVol] = useState(0);
@@ -70,6 +70,7 @@ export default function PourMode({ initialTarget }) {
     setScore(finalScore);
     setMode(REVEALED);
     setFlashKey((current) => current + 1);
+    onRoundComplete?.({ score: finalScore, guessDisplay: finalVol + ' mL', targetDisplay: targetVolume + ' mL' });
   };
 
   const tickPour = (timestamp) => {
@@ -295,16 +296,29 @@ export default function PourMode({ initialTarget }) {
               {fillFraction > 0.005 ? (
                 <g>
                   <path d={surfaceWavePath} fill="url(#liquidGrad)" />
-                  {/* Surface highlight line */}
+
+                  {/* Ultra-subtle Tier Color Sheen Overlay on Reveal */}
+                  {!isGuessing ? (
+                    <motion.path
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 0.08 }}
+                      transition={{ duration: 0.4 }}
+                      d={surfaceWavePath}
+                      fill={resultVisual?.hexColor ?? "#38bdf8"}
+                    />
+                  ) : null}
+
+                  {/* Surface highlight / Guess line */}
                   <line
                     x1={leftWallX}
                     y1={liquidY}
                     x2={rightWallX}
                     y2={liquidY}
-                    stroke="#bae6fd"
-                    strokeWidth="2.5"
-                    strokeOpacity="0.8"
+                    stroke={isGuessing ? "#bae6fd" : (resultVisual?.hexColor ?? "#38bdf8")}
+                    strokeWidth={isGuessing ? "2.5" : "3.5"}
+                    strokeOpacity={isGuessing ? "0.8" : "1"}
                   />
+
                   {/* Animated Rising Bubbles */}
                   {isPouring ? (
                     <g>
@@ -342,7 +356,52 @@ export default function PourMode({ initialTarget }) {
               </g>
             ) : null}
 
-            {/* Target Line (Revealed on lock in) */}
+            {/* User's Guess Line & Badge on Reveal (Dynamic side positioning to prevent overlap) */}
+            {!isGuessing ? (
+              <g>
+                <line
+                  x1="45"
+                  y1={liquidY}
+                  x2="195"
+                  y2={liquidY}
+                  stroke={resultVisual?.hexColor ?? "#38bdf8"}
+                  strokeWidth="2.5"
+                />
+                {Math.abs(liquidY - targetY) < 20 ? (
+                  /* When close to target, put Guess badge on LEFT side to avoid overlap */
+                  <g>
+                    <rect
+                      x="0"
+                      y={liquidY - 9}
+                      width="45"
+                      height="18"
+                      rx="4"
+                      fill={resultVisual?.hexColor ?? "#38bdf8"}
+                    />
+                    <text x="22" y={liquidY + 3} fill="#000" fontSize="8.5" fontWeight="900" textAnchor="middle">
+                      {revealedVol}mL
+                    </text>
+                  </g>
+                ) : (
+                  /* Standard right side badge */
+                  <g>
+                    <rect
+                      x="197"
+                      y={liquidY - 9}
+                      width="48"
+                      height="18"
+                      rx="4"
+                      fill={resultVisual?.hexColor ?? "#38bdf8"}
+                    />
+                    <text x="221" y={liquidY + 3} fill="#000" fontSize="9" fontWeight="900" textAnchor="middle">
+                      {revealedVol}mL
+                    </text>
+                  </g>
+                )}
+              </g>
+            ) : null}
+
+            {/* Target Ghost Line (Revealed on lock in) */}
             {!isGuessing ? (
               <g>
                 <line
@@ -350,11 +409,11 @@ export default function PourMode({ initialTarget }) {
                   y1={targetY}
                   x2="195"
                   y2={targetY}
-                  stroke="#34d399"
+                  stroke="rgba(255, 255, 255, 0.75)"
                   strokeWidth="2"
                   strokeDasharray="4 3"
                 />
-                <rect x="197" y={targetY - 9} width="48" height="18" rx="4" fill="#34d399" />
+                <rect x="197" y={targetY - 9} width="48" height="18" rx="4" fill="rgba(255, 255, 255, 0.85)" />
                 <text x="221" y={targetY + 3} fill="#000" fontSize="9" fontWeight="900" textAnchor="middle">
                   {targetVolume}mL
                 </text>
@@ -380,7 +439,19 @@ export default function PourMode({ initialTarget }) {
           >
             <span className="pointer-events-none">{isPouring ? "Pouring Liquid..." : "Hold To Pour"}</span>
           </motion.button>
-        ) : (
+        ) : onNextRound ? (
+          <motion.button
+            key="pour-next"
+            type="button"
+            onClick={onNextRound}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.985, y: 0 }}
+            transition={{ type: "spring", stiffness: 280, damping: 20, mass: 0.7 }}
+            className="font-display h-14 w-full rounded-2xl bg-white text-[0.9rem] font-black uppercase tracking-[0.14em] text-black sm:h-16 sm:text-base"
+          >
+            {nextRoundLabel}
+          </motion.button>
+        ) : !onRoundComplete ? (
           <motion.button
             key="pour-retry"
             type="button"
@@ -392,7 +463,7 @@ export default function PourMode({ initialTarget }) {
           >
             Try Again
           </motion.button>
-        )}
+        ) : null}
       </AnimatePresence>
     </>
   );

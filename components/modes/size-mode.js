@@ -14,7 +14,7 @@ import {
 
 const MAX_SCALE = 4.8;
 
-export default function SizeMode({ initialTarget }) {
+export default function SizeMode({ initialTarget, onRoundComplete, onNextRound, nextRoundLabel }) {
   const [mode, setMode] = useState(GUESSING);
   const [targetScale, setTargetScale] = useState(initialTarget);
   const [currentScale, setCurrentScale] = useState(1);
@@ -71,6 +71,7 @@ export default function SizeMode({ initialTarget }) {
     setScore(finalScore);
     setMode(REVEALED);
     setFlashKey((current) => current + 1);
+    onRoundComplete?.({ score: finalScore, guessDisplay: finalScale.toFixed(2) + 'x', targetDisplay: targetScale.toFixed(2) + 'x' });
   };
 
   const tickGrowth = (timestamp) => {
@@ -194,7 +195,19 @@ export default function SizeMode({ initialTarget }) {
           >
             <span className="pointer-events-none">Hold To Grow</span>
           </motion.button>
-        ) : (
+        ) : onNextRound ? (
+          <motion.button
+            key="size-next"
+            type="button"
+            onClick={onNextRound}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.985, y: 0 }}
+            transition={{ type: "spring", stiffness: 280, damping: 20, mass: 0.7 }}
+            className="font-display h-14 w-full rounded-2xl bg-white text-[0.9rem] font-black uppercase tracking-[0.14em] text-black sm:h-16 sm:text-base"
+          >
+            {nextRoundLabel}
+          </motion.button>
+        ) : !onRoundComplete ? (
           <motion.button
             key="size-retry"
             type="button"
@@ -206,7 +219,7 @@ export default function SizeMode({ initialTarget }) {
           >
             Try Again
           </motion.button>
-        )}
+        ) : null}
       </AnimatePresence>
     </>
   );

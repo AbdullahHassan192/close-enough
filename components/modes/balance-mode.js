@@ -19,7 +19,7 @@ function distFromPointer(event, rightArmElement) {
   return Math.max(10, Math.min(92, percentage));
 }
 
-export default function BalanceMode({ initialTarget }) {
+export default function BalanceMode({ initialTarget, onRoundComplete, onNextRound, nextRoundLabel }) {
   const [mode, setMode] = useState(GUESSING);
   const [targetConfig, setTargetConfig] = useState(initialTarget);
   const [dRight, setDRight] = useState(50);
@@ -50,6 +50,7 @@ export default function BalanceMode({ initialTarget }) {
     setScore(finalScore);
     setMode(REVEALED);
     setFlashKey((current) => current + 1);
+    onRoundComplete?.({ score: finalScore, guessDisplay: finalGuess.toFixed(1) + 'cm', targetDisplay: targetDRight.toFixed(1) + 'cm' });
   };
 
   const resetRound = () => {
@@ -181,7 +182,11 @@ export default function BalanceMode({ initialTarget }) {
               >
                 {/* Draggable Right Counterweight */}
                 <motion.div
-                  className="absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 shadow-lg ring-2 ring-white/40 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]"
+                  className={`absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-xl shadow-lg transition-colors duration-300 ${
+                    !isGuessing
+                      ? `${resultVisual?.lineClass ?? "bg-amber-400"} ring-2 ring-white/60 drop-shadow-[0_0_12px_rgba(255,255,255,0.4)]`
+                      : "bg-gradient-to-br from-amber-400 to-amber-600 ring-2 ring-white/40 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]"
+                  }`}
                   style={{
                     left: `${displayD}%`,
                     width: `${rightSize}px`,
@@ -194,8 +199,11 @@ export default function BalanceMode({ initialTarget }) {
 
                 {/* Target Ghost Box Marker on reveal (Matching exact height & width of right weight) */}
                 {!isGuessing ? (
-                  <div
-                    className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-xl border-2 border-dashed border-emerald-400 bg-emerald-400/25"
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ type: "spring", stiffness: 180, damping: 20 }}
+                    className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-xl border-2 border-dashed border-white/60 bg-white/10 shadow-[0_0_12px_rgba(255,255,255,0.15)]"
                     style={{
                       left: `${targetDRight}%`,
                       width: `${rightSize}px`,
@@ -234,7 +242,19 @@ export default function BalanceMode({ initialTarget }) {
           >
             Lock It In
           </motion.button>
-        ) : (
+        ) : onNextRound ? (
+          <motion.button
+            key="balance-next"
+            type="button"
+            onClick={onNextRound}
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.985, y: 0 }}
+            transition={{ type: "spring", stiffness: 280, damping: 20, mass: 0.7 }}
+            className="font-display h-14 w-full rounded-2xl bg-white text-[0.9rem] font-black uppercase tracking-[0.14em] text-black sm:h-16 sm:text-base"
+          >
+            {nextRoundLabel}
+          </motion.button>
+        ) : !onRoundComplete ? (
           <motion.button
             key="balance-retry"
             type="button"
@@ -246,7 +266,7 @@ export default function BalanceMode({ initialTarget }) {
           >
             Try Again
           </motion.button>
-        )}
+        ) : null}
       </AnimatePresence>
     </>
   );
