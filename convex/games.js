@@ -502,6 +502,18 @@ export const joinGame = mutation({
     const existingPlayer = allPlayers.find((p) => p.playerName.toLowerCase() === name.toLowerCase());
 
     if (existingPlayer) {
+      const totalExpectedTurns = (game.selectedModes?.length || 0) * (game.turnsPerMode || 0);
+      const isCompleted =
+        existingPlayer.status === "completed" ||
+        (totalExpectedTurns > 0 && existingPlayer.scores.length >= totalExpectedTurns);
+
+      if (isCompleted) {
+        if (existingPlayer.status !== "completed") {
+          await ctx.db.patch(existingPlayer._id, { status: "completed" });
+        }
+        return { gameId: game._id, code: game.code, playerId: existingPlayer._id };
+      }
+
       if (existingPlayer.status === "in_progress") {
         await ctx.db.patch(existingPlayer._id, { lastActiveAt: now });
         await ctx.scheduler.runAfter(INACTIVITY_TIMEOUT_MS, internal.games.checkPlayerTimeout, {
@@ -639,8 +651,31 @@ export const checkPlayerTimeout = internalMutation({
   handler: async (ctx, args) => {
     const player = await ctx.db.get(args.playerId);
     if (!player) return;
+
+    // Do NOT remove players who are marked completed
     if (player.status === "completed") return;
 
+    // Fetch parent game to verify if total expected turns have been reached
+    const game = await ctx.db.get(player.gameId);
+    if (!game) {
+      await ctx.db.delete(args.playerId);
+      return;
+    }
+
+    const totalExpectedTurns = (game.selectedModes?.length || 0) * (game.turnsPerMode || 0);
+
+    // If player has submitted all expected turns, mark as completed & do NOT remove
+    if (totalExpectedTurns > 0 && player.scores.length >= totalExpectedTurns) {
+      if (player.status !== "completed") {
+        await ctx.db.patch(player._id, {
+          status: "completed",
+          completedAt: player.completedAt || Date.now(),
+        });
+      }
+      return;
+    }
+
+    // Only remove if player is still in_progress and hasn't submitted a move since this timeout was scheduled
     if (player.scores.length === args.expectedScoresCount) {
       await ctx.db.delete(args.playerId);
     }
