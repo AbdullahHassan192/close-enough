@@ -108,7 +108,7 @@ export default function BalanceMode({ initialTarget, onRoundComplete, onNextRoun
             </p>
           </div>
           <p className="max-w-md text-sm text-white/55 sm:text-base">
-            Drag the amber counterweight along the right arm until it balances the left weight.
+            Drag the white counterweight along the right arm until it balances the left weight.
           </p>
         </motion.div>
       ) : (
@@ -129,7 +129,7 @@ export default function BalanceMode({ initialTarget, onRoundComplete, onNextRoun
     <>
       <div className="space-y-4">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/50">
-          {isGuessing ? "Drag Amber Weight Along Arm" : "Physics Simulation"}
+          {isGuessing ? "Drag Counterweight Along Arm" : "Physics Simulation"}
         </p>
 
         {/* Interactive Seesaw Arena */}
@@ -159,14 +159,14 @@ export default function BalanceMode({ initialTarget, onRoundComplete, onNextRoun
             >
               {/* Left Fixed Target Weight */}
               <div
-                className="absolute top-1/2 flex -translate-y-1/2 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-400 to-indigo-600 shadow-md ring-2 ring-white/30"
+                className="absolute top-1/2 flex -translate-y-1/2 items-center justify-center rounded-xl bg-white/15 backdrop-blur-sm border border-white/35 shadow-md ring-1 ring-white/20"
                 style={{
                   left: `${(100 - dLeft) / 2}%`,
                   width: `${leftSize}px`,
                   height: `${leftSize}px`,
                 }}
               >
-                <span className="text-[0.6rem] font-black text-white">{mLeft}kg</span>
+                <span className="text-[0.6rem] font-black text-white/90">{mLeft}kg</span>
               </div>
 
               {/* Right Arm Interactive Drag Zone */}
@@ -176,17 +176,15 @@ export default function BalanceMode({ initialTarget, onRoundComplete, onNextRoun
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerUp}
-                className={`absolute right-0 top-1/2 h-14 w-1/2 -translate-y-1/2 ${
-                  isGuessing ? "cursor-ew-resize" : ""
-                }`}
+                className={`absolute right-0 top-1/2 h-14 w-1/2 -translate-y-1/2 ${isGuessing ? "cursor-ew-resize" : ""
+                  }`}
               >
                 {/* Draggable Right Counterweight */}
                 <motion.div
-                  className={`absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-xl shadow-lg transition-colors duration-300 ${
-                    !isGuessing
-                      ? `${resultVisual?.lineClass ?? "bg-amber-400"} ring-2 ring-white/60 drop-shadow-[0_0_12px_rgba(255,255,255,0.4)]`
-                      : "bg-gradient-to-br from-amber-400 to-amber-600 ring-2 ring-white/40 drop-shadow-[0_0_8px_rgba(251,191,36,0.5)]"
-                  }`}
+                  className={`absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-xl shadow-lg transition-colors duration-300 ${!isGuessing
+                      ? `${resultVisual?.lineClass ?? "bg-white"} ring-2 ring-white/60 drop-shadow-[0_0_12px_rgba(255,255,255,0.4)]`
+                      : "bg-white ring-2 ring-white/80 shadow-[0_0_18px_rgba(255,255,255,0.5)]"
+                    }`}
                   style={{
                     left: `${displayD}%`,
                     width: `${rightSize}px`,
