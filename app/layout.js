@@ -20,6 +20,8 @@ export const metadata = {
   description: "Fast-paced slider match game MVP",
 };
 
+import ConvexClientProvider from "@/components/convex-client-provider";
+
 export default function RootLayout({ children }) {
   return (
     <html
@@ -27,7 +29,7 @@ export default function RootLayout({ children }) {
       className={`${spaceGrotesk.variable} ${archivoBlack.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
-        {children}
+        <ConvexClientProvider>{children}</ConvexClientProvider>
         <Analytics />
         <SpeedInsights />
       </body>

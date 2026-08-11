@@ -36,9 +36,16 @@ yarn-error.log*
 # vercel
 .vercel
 
+# convex local CLI data
+.convex
+
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
 
 AGENTS.md
 CLAUDE.md
+
+.agents/
+.claude/

@@ -344,7 +344,11 @@ export default function PourMode({ initialTarget, onRoundComplete, onNextRound, 
 
             {/* Measurement Ticks (Revealed on lock in) */}
             {!isGuessing ? (
-              <g>
+              <motion.g
+                initial={{ opacity: 0, x: -8 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ type: "spring", stiffness: 160, damping: 20, mass: 0.8 }}
+              >
                 {ticks.map(({ volMark, markY }) => (
                   <g key={volMark}>
                     <line x1="50" y1={markY} x2="62" y2={markY} stroke="rgba(255, 255, 255, 0.6)" strokeWidth="1.5" />
@@ -353,12 +357,17 @@ export default function PourMode({ initialTarget, onRoundComplete, onNextRound, 
                     </text>
                   </g>
                 ))}
-              </g>
+              </motion.g>
             ) : null}
 
             {/* User's Guess Line & Badge on Reveal (Dynamic side positioning to prevent overlap) */}
             {!isGuessing ? (
-              <g>
+              <motion.g
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: "spring", stiffness: 180, damping: 20, mass: 0.8 }}
+                style={{ transformOrigin: `120px ${liquidY}px` }}
+              >
                 <line
                   x1="45"
                   y1={liquidY}
@@ -398,12 +407,17 @@ export default function PourMode({ initialTarget, onRoundComplete, onNextRound, 
                     </text>
                   </g>
                 )}
-              </g>
+              </motion.g>
             ) : null}
 
             {/* Target Ghost Line (Revealed on lock in) */}
             {!isGuessing ? (
-              <g>
+              <motion.g
+                initial={{ opacity: 0, scale: 0.85 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: "spring", stiffness: 170, damping: 20, mass: 0.8 }}
+                style={{ transformOrigin: `120px ${targetY}px` }}
+              >
                 <line
                   x1="45"
                   y1={targetY}
@@ -417,7 +431,7 @@ export default function PourMode({ initialTarget, onRoundComplete, onNextRound, 
                 <text x="221" y={targetY + 3} fill="#000" fontSize="9" fontWeight="900" textAnchor="middle">
                   {targetVolume}mL
                 </text>
-              </g>
+              </motion.g>
             ) : null}
           </svg>
         </div>

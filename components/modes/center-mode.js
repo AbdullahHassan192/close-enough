@@ -170,11 +170,16 @@ export default function CenterMode({ initialTarget, onRoundComplete, onNextRound
 
             {/* True Centroid Target Ghost Marker (Revealed) */}
             {!isGuessing ? (
-              <g>
+              <motion.g
+                initial={{ opacity: 0, scale: 0.6 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: "spring", stiffness: 180, damping: 20, mass: 0.8 }}
+                style={{ transformOrigin: `${cx}px ${cy}px` }}
+              >
                 <circle cx={cx} cy={cy} r="14" fill="none" stroke="rgba(255, 255, 255, 0.75)" strokeWidth="2" strokeDasharray="4 3" />
                 <circle cx={cx} cy={cy} r="3" fill="#ffffff" />
                 <circle cx={cx} cy={cy} r="8" fill="none" stroke="rgba(255, 255, 255, 0.5)" strokeWidth="1.5" />
-              </g>
+              </motion.g>
             ) : null}
 
             {/* Guessed Position Marker */}
