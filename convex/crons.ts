@@ -7,7 +7,8 @@ const crons = cronJobs();
 crons.interval(
   "delete-expired-games",
   { minutes: 30 },
-  internal.games.cleanupAllExpiredGames
+  internal.games.cleanupAllExpiredGames,
+  {}
 );
 
 export default crons;

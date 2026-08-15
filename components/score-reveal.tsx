@@ -1,14 +1,22 @@
 "use client";
 
 import { animate, motion, useMotionValue, useMotionValueEvent } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 
-function AnimatedValue({ value, formatter, roundToInteger = false }) {
+interface AnimatedValueProps {
+  value: number;
+  formatter: (value: number) => string | number;
+  roundToInteger?: boolean;
+}
+
+function AnimatedValue({ value, formatter, roundToInteger = false }: AnimatedValueProps) {
   const motionValue = useMotionValue(0);
-  const [displayValue, setDisplayValue] = useState(0);
+  const spanRef = useRef<HTMLSpanElement>(null);
 
   useMotionValueEvent(motionValue, "change", (latest) => {
-    setDisplayValue(roundToInteger ? Math.round(latest) : latest);
+    if (spanRef.current) {
+      spanRef.current.textContent = String(formatter(roundToInteger ? Math.round(latest) : latest));
+    }
   });
 
   useEffect(() => {
@@ -24,7 +32,22 @@ function AnimatedValue({ value, formatter, roundToInteger = false }) {
     return () => controls.stop();
   }, [value, motionValue]);
 
-  return <span>{formatter(displayValue)}</span>;
+  return <span ref={spanRef}>{formatter(0)}</span>;
+}
+
+interface ScoreRevealProps {
+  target?: number | string | null;
+  guess?: number | string | null;
+  targetDisplay?: string | number | null;
+  guessDisplay?: string | number | null;
+  score: number;
+  scoreToneClass?: string;
+  guessToneClass?: string;
+  tierLabel?: string;
+  remark?: string;
+  animateGuess?: boolean;
+  animatedGuessValue?: number;
+  guessFormatter?: (value: number) => string | number;
 }
 
 export default function ScoreReveal({
@@ -39,8 +62,8 @@ export default function ScoreReveal({
   remark,
   animateGuess = false,
   animatedGuessValue = 0,
-  guessFormatter = (value) => value,
-}) {
+  guessFormatter = (value: number) => value,
+}: ScoreRevealProps) {
   const resolvedTargetDisplay = targetDisplay ?? target;
   const resolvedGuessDisplay = guessDisplay ?? guess;
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import ScoreReveal from "@/components/score-reveal";
 import ModeShell from "@/components/modes/mode-shell";
 import {
@@ -11,23 +11,44 @@ import {
   createBalanceWeightTarget,
   getResultVisual,
 } from "@/lib/game-utils";
+import type { BalanceTarget, RoundScoreRecord } from "@/lib/types";
 
-function distFromPointer(event, rightArmElement) {
+function distFromPointer(event: React.PointerEvent<HTMLDivElement>, rightArmElement: HTMLDivElement): number {
   const rect = rightArmElement.getBoundingClientRect();
   const relX = event.clientX - rect.left;
   const percentage = (relX / rect.width) * 100;
   return Math.max(10, Math.min(92, percentage));
 }
 
-export default function BalanceMode({ initialTarget, onRoundComplete, onNextRound, nextRoundLabel }) {
-  const [mode, setMode] = useState(GUESSING);
-  const [targetConfig, setTargetConfig] = useState(initialTarget);
-  const [dRight, setDRight] = useState(50);
-  const [revealedD, setRevealedD] = useState(null);
-  const [score, setScore] = useState(null);
-  const [flashKey, setFlashKey] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const armRef = useRef(null);
+interface BalanceModeProps {
+  initialTarget: BalanceTarget;
+  onRoundComplete?: (result: RoundScoreRecord) => void;
+  onNextRound?: () => void;
+  nextRoundLabel?: string;
+}
+
+export default function BalanceMode({
+  initialTarget,
+  onRoundComplete,
+  onNextRound,
+  nextRoundLabel = "Next Round",
+}: BalanceModeProps) {
+  const [mode, setMode] = useState<string>(GUESSING);
+  const [targetConfig, setTargetConfig] = useState<BalanceTarget>(initialTarget);
+  const [dRight, setDRight] = useState<number>(50);
+  const [revealedD, setRevealedD] = useState<number | null>(null);
+  const [score, setScore] = useState<number | null>(null);
+  const [flashKey, setFlashKey] = useState<number>(0);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const armRef = useRef<HTMLDivElement>(null);
+  const pendingDRef = useRef<number | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
+    };
+  }, []);
 
   const resultVisual = useMemo(() => {
     if (score === null) return null;
@@ -50,7 +71,7 @@ export default function BalanceMode({ initialTarget, onRoundComplete, onNextRoun
     setScore(finalScore);
     setMode(REVEALED);
     setFlashKey((current) => current + 1);
-    onRoundComplete?.({ score: finalScore, guessDisplay: finalGuess.toFixed(1) + 'cm', targetDisplay: targetDRight.toFixed(1) + 'cm' });
+    onRoundComplete?.({ score: finalScore, guessDisplay: `${finalGuess.toFixed(1)}cm`, targetDisplay: `${targetDRight.toFixed(1)}cm` });
   };
 
   const resetRound = () => {
@@ -62,19 +83,30 @@ export default function BalanceMode({ initialTarget, onRoundComplete, onNextRoun
     setIsDragging(false);
   };
 
-  const onPointerDown = (event) => {
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!isGuessing || !armRef.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     setIsDragging(true);
     setDRight(distFromPointer(event, armRef.current));
   };
 
-  const onPointerMove = (event) => {
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!isGuessing || !isDragging || !armRef.current) return;
-    setDRight(distFromPointer(event, armRef.current));
+
+    pendingDRef.current = distFromPointer(event, armRef.current);
+
+    if (!rafIdRef.current) {
+      rafIdRef.current = requestAnimationFrame(() => {
+        if (pendingDRef.current !== null) {
+          setDRight(pendingDRef.current);
+          pendingDRef.current = null;
+        }
+        rafIdRef.current = null;
+      });
+    }
   };
 
-  const onPointerUp = (event) => {
+  const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -82,12 +114,12 @@ export default function BalanceMode({ initialTarget, onRoundComplete, onNextRoun
   };
 
   // Torque simulation
-  const displayD = isGuessing ? dRight : revealedD;
+  const displayD = isGuessing ? dRight : (revealedD ?? dRight);
   const torqueLeft = mLeft * dLeft;
   const torqueRight = mRight * displayD;
   const torqueDiff = torqueRight - torqueLeft;
   const calculatedTilt = Math.max(-25, Math.min(25, torqueDiff / 140));
-  const finalTilt = !isGuessing && score >= 98 ? 0 : isGuessing ? 0 : calculatedTilt;
+  const finalTilt = !isGuessing && (score ?? 0) >= 98 ? 0 : isGuessing ? 0 : calculatedTilt;
 
   const leftContent = (
     <AnimatePresence mode="wait">
@@ -114,8 +146,8 @@ export default function BalanceMode({ initialTarget, onRoundComplete, onNextRoun
       ) : (
         <ScoreReveal
           targetDisplay={`${targetDRight.toFixed(1)}cm`}
-          guessDisplay={`${revealedD.toFixed(1)}cm`}
-          score={score}
+          guessDisplay={`${(revealedD ?? 0).toFixed(1)}cm`}
+          score={score ?? 0}
           scoreToneClass={resultVisual?.scoreClass}
           guessToneClass={resultVisual?.guessClass}
           tierLabel={resultVisual?.label}
@@ -157,16 +189,16 @@ export default function BalanceMode({ initialTarget, onRoundComplete, onNextRoun
               animate={{ rotate: finalTilt }}
               transition={{ type: "spring", stiffness: 120, damping: 14, mass: 0.85 }}
             >
-              {/* Left Fixed Target Weight */}
+              {/* Left Fixed Target Weight (Static reference weight, solid fill, no glow) */}
               <div
-                className="absolute top-1/2 flex -translate-y-1/2 items-center justify-center rounded-xl bg-white/15 backdrop-blur-sm border border-white/35 shadow-md ring-1 ring-white/20"
+                className="absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-xl bg-zinc-200 border border-zinc-400/40 shadow-md"
                 style={{
                   left: `${(100 - dLeft) / 2}%`,
                   width: `${leftSize}px`,
                   height: `${leftSize}px`,
                 }}
               >
-                <span className="text-[0.6rem] font-black text-white/90">{mLeft}kg</span>
+                <span className="text-[0.6rem] font-black text-zinc-900">{mLeft}kg</span>
               </div>
 
               {/* Right Arm Interactive Drag Zone */}
@@ -176,21 +208,24 @@ export default function BalanceMode({ initialTarget, onRoundComplete, onNextRoun
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerUp}
-                className={`absolute right-0 top-1/2 h-14 w-1/2 -translate-y-1/2 ${isGuessing ? "cursor-ew-resize" : ""
-                  }`}
+                className={`absolute right-0 top-1/2 h-14 w-1/2 -translate-y-1/2 ${
+                  isGuessing ? "cursor-ew-resize" : ""
+                }`}
               >
-                {/* Draggable Right Counterweight */}
+                {/* Draggable Right Counterweight (Interactive Glowing Handle) */}
                 <motion.div
-                  className={`absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-xl shadow-lg transition-colors duration-300 ${!isGuessing
+                  className={`absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-xl shadow-lg transition-colors duration-300 ${
+                    !isGuessing
                       ? `${resultVisual?.lineClass ?? "bg-white"} ring-2 ring-white/60 drop-shadow-[0_0_12px_rgba(255,255,255,0.4)]`
-                      : "bg-white ring-2 ring-white/80 shadow-[0_0_18px_rgba(255,255,255,0.5)]"
-                    }`}
+                      : "bg-white ring-2 ring-white/80 shadow-[0_0_18px_rgba(255,255,255,0.5)] cursor-grab active:cursor-grabbing"
+                  }`}
                   style={{
                     left: `${displayD}%`,
                     width: `${rightSize}px`,
                     height: `${rightSize}px`,
                   }}
                   animate={{ scale: isDragging ? 1.1 : 1 }}
+                  whileHover={isGuessing ? { scale: 1.05 } : undefined}
                 >
                   <span className="text-[0.6rem] font-black text-black">{mRight}kg</span>
                 </motion.div>

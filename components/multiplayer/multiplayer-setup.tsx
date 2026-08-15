@@ -1,11 +1,19 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { getStoredGlobalPlayerName, savePlayerSession } from "@/lib/multiplayer-session";
+import type { GameMode, PlayerId } from "@/lib/types";
 
-const ALL_MODES = [
+interface ModeOption {
+  key: GameMode;
+  label: string;
+  defaultSelected: boolean;
+}
+
+const ALL_MODES: ModeOption[] = [
   { key: "slider", label: "Slider Match", defaultSelected: true },
   { key: "pour", label: "Volume Pour", defaultSelected: true },
   { key: "angle", label: "Angle Match", defaultSelected: true },
@@ -15,32 +23,40 @@ const ALL_MODES = [
   { key: "balance", label: "Balance Match", defaultSelected: false },
 ];
 
-export default function MultiplayerSetup({ onGameCreated, onCancel, initialName = "" }) {
-  const [hostName, setHostName] = useState(initialName.slice(0, 10));
-  const [selectedModes, setSelectedModes] = useState(() =>
+interface MultiplayerSetupProps {
+  onGameCreated: (code: string, playerId: PlayerId, name: string, playerToken: string) => void;
+  onCancel: () => void;
+  initialName?: string;
+}
+
+export default function MultiplayerSetup({ onGameCreated, onCancel, initialName = "" }: MultiplayerSetupProps) {
+  const [hostName, setHostName] = useState<string>(
+    () => initialName.slice(0, 10) || getStoredGlobalPlayerName()
+  );
+  const [selectedModes, setSelectedModes] = useState<string[]>(() =>
     ALL_MODES.filter((m) => m.defaultSelected).map((m) => m.key)
   );
-  const [turnsPerMode, setTurnsPerMode] = useState(3);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [turnsPerMode, setTurnsPerMode] = useState<number>(3);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>("");
 
   const createGameMutation = useMutation(api.games.createGame);
 
-  const toggleMode = (key) => {
+  const toggleMode = (key: string) => {
     if (selectedModes.includes(key)) {
       if (selectedModes.length <= 1) {
         setError("You must select at least 1 game mode.");
         return;
       }
       setError("");
-      setSelectedModes(selectedModes.filter((m) => m != key));
+      setSelectedModes(selectedModes.filter((m) => m !== key));
     } else {
       setError("");
       setSelectedModes([...selectedModes, key]);
     }
   };
 
-  const handleCreateGame = async (e) => {
+  const handleCreateGame = async (e: React.FormEvent) => {
     e.preventDefault();
     const name = hostName.trim().slice(0, 10);
     if (!name) {
@@ -62,14 +78,16 @@ export default function MultiplayerSetup({ onGameCreated, onCancel, initialName 
         turnsPerMode,
       });
 
-      if (typeof window !== "undefined") {
-        localStorage.setItem("close_enough_player_name", name);
-      }
+      savePlayerSession(result.code, {
+        playerId: result.playerId as PlayerId,
+        playerToken: result.playerToken,
+        playerName: name,
+      });
 
-      onGameCreated(result.code, result.playerId, name);
-    } catch (err) {
+      onGameCreated(result.code, result.playerId as PlayerId, name, result.playerToken);
+    } catch (err: unknown) {
       console.error("Create game error:", err);
-      setError(err.message || "Failed to create multiplayer game.");
+      setError(err instanceof Error ? err.message : "Failed to create multiplayer game.");
       setIsLoading(false);
     }
   };

@@ -1,15 +1,23 @@
 "use client";
 
 import { ConvexProvider, ConvexReactClient } from "convex/react";
-import { createContext, useContext, useMemo } from "react";
+import React, { createContext, useContext, useMemo } from "react";
 
-const ConvexStatusContext = createContext({ isConfigured: false });
+interface ConvexStatusContextType {
+  isConfigured: boolean;
+}
 
-export function useConvexStatus() {
+const ConvexStatusContext = createContext<ConvexStatusContextType>({ isConfigured: false });
+
+export function useConvexStatus(): ConvexStatusContextType {
   return useContext(ConvexStatusContext);
 }
 
-export default function ConvexClientProvider({ children }) {
+export default function ConvexClientProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
 
   const client = useMemo(() => {
@@ -42,4 +50,3 @@ export default function ConvexClientProvider({ children }) {
     </ConvexStatusContext.Provider>
   );
 }
-

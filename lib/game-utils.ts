@@ -1,7 +1,16 @@
+import type {
+  BalanceTarget,
+  CenterTarget,
+  ConsolidatedVisual,
+  PourTarget,
+  ResultTier,
+  ResultVisual,
+} from "./types";
+
 export const GUESSING = "guessing";
 export const REVEALED = "revealed";
 
-const REMARK_POOLS = {
+const REMARK_POOLS: Record<ResultTier, string[]> = {
   perfect: [
     "Are you secretly cheating, or just terrifyingly precise?",
     "Perfect. The target should be asking you for advice.",
@@ -44,21 +53,30 @@ const REMARK_POOLS = {
   ],
 };
 
-function pickRandom(list) {
+function pickRandom(list: string[]): string {
   return list[Math.floor(Math.random() * list.length)];
 }
 
-export function clampScore(value) {
+export function clampScore(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
-export function getResultVisual(score) {
+export interface DetailedResultVisual extends ResultVisual {
+  label: string;
+  lineClass: string;
+  remark: string;
+}
+
+export function getResultVisual(score: number): DetailedResultVisual {
   if (score === 100) {
     return {
       tier: "perfect",
       scoreClass: "text-emerald-300",
       guessClass: "text-emerald-200",
       lineClass: "bg-emerald-300",
+      borderClass: "border-emerald-400/40",
+      badgeClass: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+      tone: "perfect",
       hexColor: "#6ee7b7",
       label: "Perfect",
       remark: pickRandom(REMARK_POOLS.perfect),
@@ -71,6 +89,9 @@ export function getResultVisual(score) {
       scoreClass: "text-emerald-400",
       guessClass: "text-emerald-300",
       lineClass: "bg-emerald-400",
+      borderClass: "border-emerald-500/40",
+      badgeClass: "bg-emerald-500/20 text-emerald-400 border-emerald-500/40",
+      tone: "near-perfect",
       hexColor: "#34d399",
       label: "Near Perfect",
       remark: pickRandom(REMARK_POOLS["near-perfect"]),
@@ -83,6 +104,9 @@ export function getResultVisual(score) {
       scoreClass: "text-lime-400",
       guessClass: "text-lime-300",
       lineClass: "bg-lime-400",
+      borderClass: "border-lime-500/40",
+      badgeClass: "bg-lime-500/20 text-lime-400 border-lime-500/40",
+      tone: "excellent",
       hexColor: "#a3e635",
       label: "Excellent",
       remark: pickRandom(REMARK_POOLS.excellent),
@@ -95,6 +119,9 @@ export function getResultVisual(score) {
       scoreClass: "text-amber-300",
       guessClass: "text-amber-200",
       lineClass: "bg-amber-300",
+      borderClass: "border-amber-400/40",
+      badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/40",
+      tone: "strong",
       hexColor: "#fcd34d",
       label: "Strong",
       remark: pickRandom(REMARK_POOLS.strong),
@@ -107,6 +134,9 @@ export function getResultVisual(score) {
       scoreClass: "text-orange-400",
       guessClass: "text-orange-300",
       lineClass: "bg-orange-400",
+      borderClass: "border-orange-500/40",
+      badgeClass: "bg-orange-500/20 text-orange-400 border-orange-500/40",
+      tone: "warm",
       hexColor: "#fb923c",
       label: "Warm",
       remark: pickRandom(REMARK_POOLS.warm),
@@ -119,6 +149,9 @@ export function getResultVisual(score) {
       scoreClass: "text-orange-500",
       guessClass: "text-orange-400",
       lineClass: "bg-orange-500",
+      borderClass: "border-orange-600/40",
+      badgeClass: "bg-orange-600/20 text-orange-500 border-orange-600/40",
+      tone: "off",
       hexColor: "#f97316",
       label: "Off",
       remark: pickRandom(REMARK_POOLS.off),
@@ -131,6 +164,9 @@ export function getResultVisual(score) {
       scoreClass: "text-red-500",
       guessClass: "text-red-400",
       lineClass: "bg-red-500",
+      borderClass: "border-red-500/40",
+      badgeClass: "bg-red-500/20 text-red-400 border-red-500/40",
+      tone: "far",
       hexColor: "#ef4444",
       label: "Far",
       remark: pickRandom(REMARK_POOLS.far),
@@ -142,13 +178,16 @@ export function getResultVisual(score) {
     scoreClass: "text-red-600",
     guessClass: "text-red-500",
     lineClass: "bg-red-600",
+    borderClass: "border-red-600/40",
+    badgeClass: "bg-red-600/20 text-red-500 border-red-600/40",
+    tone: "cold",
     hexColor: "#dc2626",
     label: "Way Off",
     remark: pickRandom(REMARK_POOLS.cold),
   };
 }
 
-const CONSOLIDATED_REMARK_POOLS = {
+const CONSOLIDATED_REMARK_POOLS: Record<ResultTier, string[]> = {
   perfect: [
     "Three perfects? Are you even human, or just vibes in a trench coat?",
     "Flawless run. The algorithm is filing a restraining order.",
@@ -191,14 +230,21 @@ const CONSOLIDATED_REMARK_POOLS = {
   ],
 };
 
-export function getConsolidatedVisual(averageScore) {
+export interface DetailedConsolidatedVisual extends ConsolidatedVisual {
+  label: string;
+  lineClass: string;
+  remark: string;
+}
+
+export function getConsolidatedVisual(averageScore: number): DetailedConsolidatedVisual {
   const score = Math.round(averageScore);
 
   if (score === 100) {
     return {
-      tier: "perfect",
       scoreClass: "text-emerald-300",
+      badgeClass: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
       lineClass: "bg-emerald-300",
+      tone: "perfect",
       hexColor: "#6ee7b7",
       label: "Perfect",
       remark: pickRandom(CONSOLIDATED_REMARK_POOLS.perfect),
@@ -207,9 +253,10 @@ export function getConsolidatedVisual(averageScore) {
 
   if (score >= 95) {
     return {
-      tier: "near-perfect",
       scoreClass: "text-emerald-400",
+      badgeClass: "bg-emerald-500/20 text-emerald-400 border-emerald-500/40",
       lineClass: "bg-emerald-400",
+      tone: "near-perfect",
       hexColor: "#34d399",
       label: "Near Perfect",
       remark: pickRandom(CONSOLIDATED_REMARK_POOLS["near-perfect"]),
@@ -218,9 +265,10 @@ export function getConsolidatedVisual(averageScore) {
 
   if (score >= 90) {
     return {
-      tier: "excellent",
       scoreClass: "text-lime-400",
+      badgeClass: "bg-lime-500/20 text-lime-400 border-lime-500/40",
       lineClass: "bg-lime-400",
+      tone: "excellent",
       hexColor: "#a3e635",
       label: "Excellent",
       remark: pickRandom(CONSOLIDATED_REMARK_POOLS.excellent),
@@ -229,9 +277,10 @@ export function getConsolidatedVisual(averageScore) {
 
   if (score >= 80) {
     return {
-      tier: "strong",
       scoreClass: "text-amber-300",
+      badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/40",
       lineClass: "bg-amber-300",
+      tone: "strong",
       hexColor: "#fcd34d",
       label: "Strong",
       remark: pickRandom(CONSOLIDATED_REMARK_POOLS.strong),
@@ -240,9 +289,10 @@ export function getConsolidatedVisual(averageScore) {
 
   if (score >= 70) {
     return {
-      tier: "warm",
       scoreClass: "text-orange-400",
+      badgeClass: "bg-orange-500/20 text-orange-400 border-orange-500/40",
       lineClass: "bg-orange-400",
+      tone: "warm",
       hexColor: "#fb923c",
       label: "Warm",
       remark: pickRandom(CONSOLIDATED_REMARK_POOLS.warm),
@@ -251,9 +301,10 @@ export function getConsolidatedVisual(averageScore) {
 
   if (score >= 60) {
     return {
-      tier: "off",
       scoreClass: "text-orange-500",
+      badgeClass: "bg-orange-600/20 text-orange-500 border-orange-600/40",
       lineClass: "bg-orange-500",
+      tone: "off",
       hexColor: "#f97316",
       label: "Off",
       remark: pickRandom(CONSOLIDATED_REMARK_POOLS.off),
@@ -262,9 +313,10 @@ export function getConsolidatedVisual(averageScore) {
 
   if (score >= 45) {
     return {
-      tier: "far",
       scoreClass: "text-red-500",
+      badgeClass: "bg-red-500/20 text-red-400 border-red-500/40",
       lineClass: "bg-red-500",
+      tone: "far",
       hexColor: "#ef4444",
       label: "Far",
       remark: pickRandom(CONSOLIDATED_REMARK_POOLS.far),
@@ -272,16 +324,17 @@ export function getConsolidatedVisual(averageScore) {
   }
 
   return {
-    tier: "cold",
     scoreClass: "text-red-600",
+    badgeClass: "bg-red-600/20 text-red-500 border-red-600/40",
     lineClass: "bg-red-600",
+    tone: "cold",
     hexColor: "#dc2626",
     label: "Way Off",
     remark: pickRandom(CONSOLIDATED_REMARK_POOLS.cold),
   };
 }
 
-export function createSliderTarget() {
+export function createSliderTarget(): number {
   const candidate = Math.floor(Math.random() * 99) + 1;
 
   if (candidate === 50) {
@@ -291,19 +344,19 @@ export function createSliderTarget() {
   return candidate;
 }
 
-export function createAngleTarget() {
+export function createAngleTarget(): number {
   return Math.floor(Math.random() * 360);
 }
 
-export function createTimeTargetSeconds() {
+export function createTimeTargetSeconds(): number {
   return (Math.floor(Math.random() * 901) + 100) / 100;
 }
 
-export function createSizeTargetMultiplier() {
+export function createSizeTargetMultiplier(): number {
   return (Math.floor(Math.random() * 221) + 130) / 100;
 }
 
-export function createBalancePivotTarget() {
+export function createBalancePivotTarget(): { mLeft: number; mRight: number; targetX: number } {
   // Generate random left mass between 20 and 80 (excluding ~50 for interest)
   let mLeft = Math.floor(Math.random() * 61) + 20;
   while (Math.abs(mLeft - 50) < 10) {
@@ -315,7 +368,7 @@ export function createBalancePivotTarget() {
   return { mLeft, mRight, targetX };
 }
 
-export function createBalanceWeightTarget() {
+export function createBalanceWeightTarget(): BalanceTarget {
   const dLeft = 80; // fixed left distance
   let mLeft = Math.floor(Math.random() * 50) + 30;
   let mRight = Math.floor(Math.random() * 50) + 30;
@@ -330,7 +383,7 @@ export function createBalanceWeightTarget() {
   return { mLeft, mRight, dLeft, targetDRight };
 }
 
-export function calculatePolygonCentroid(points) {
+export function calculatePolygonCentroid(points: [number, number][]): { cx: number; cy: number; area: number } {
   let area = 0;
   let cx = 0;
   let cy = 0;
@@ -377,7 +430,7 @@ export function calculatePolygonCentroid(points) {
   return { cx: Math.round(cx * 10) / 10, cy: Math.round(cy * 10) / 10, area: Math.abs(area) };
 }
 
-function rotatePoints(points, cx, cy, angleRad) {
+function rotatePoints(points: [number, number][], cx: number, cy: number, angleRad: number): [number, number][] {
   const cos = Math.cos(angleRad);
   const sin = Math.sin(angleRad);
   return points.map(([x, y]) => {
@@ -390,11 +443,18 @@ function rotatePoints(points, cx, cy, angleRad) {
   });
 }
 
-function generateSingleCenterShape(size) {
+export interface DetailedCenterTarget extends CenterTarget {
+  points: [number, number][];
+  cx: number;
+  cy: number;
+  size: number;
+}
+
+function generateSingleCenterShape(size: number): DetailedCenterTarget {
   const shapeType = Math.floor(Math.random() * 14);
   const center = size / 2;
   const rotAngle = Math.random() * Math.PI * 2;
-  let points = [];
+  let points: [number, number][] = [];
 
   if (shapeType === 0) {
     // Dynamic Irregular N-Gon (3 to 9 sides)
@@ -636,10 +696,24 @@ function generateSingleCenterShape(size) {
   // Rotate points for extra randomness
   points = rotatePoints(points, center, center, rotAngle);
   const centroid = calculatePolygonCentroid(points);
-  return { points, cx: centroid.cx, cy: centroid.cy, size };
+  return {
+    points,
+    cx: centroid.cx,
+    cy: centroid.cy,
+    targetX: centroid.cx,
+    targetY: centroid.cy,
+    size,
+  };
 }
 
-function fitAndCenterTarget(target, size, minCentroidMargin, maxCentroidMargin, minPointMargin, maxPointMargin) {
+function fitAndCenterTarget(
+  target: DetailedCenterTarget,
+  size: number,
+  minCentroidMargin: number,
+  maxCentroidMargin: number,
+  minPointMargin: number,
+  maxPointMargin: number
+): DetailedCenterTarget {
   let { points, cx, cy } = target;
   const center = size / 2;
 
@@ -651,10 +725,10 @@ function fitAndCenterTarget(target, size, minCentroidMargin, maxCentroidMargin, 
   }
 
   // 2. Scale points relative to center if any point is out of point margin
-  let minX = Math.min(...points.map((p) => p[0]));
-  let maxX = Math.max(...points.map((p) => p[0]));
-  let minY = Math.min(...points.map((p) => p[1]));
-  let maxY = Math.max(...points.map((p) => p[1]));
+  const minX = Math.min(...points.map((p) => p[0]));
+  const maxX = Math.max(...points.map((p) => p[0]));
+  const minY = Math.min(...points.map((p) => p[1]));
+  const maxY = Math.max(...points.map((p) => p[1]));
 
   if (minX < minPointMargin || maxX > maxPointMargin || minY < minPointMargin || maxY > maxPointMargin) {
     const scaleX = Math.min(1, (center - minPointMargin) / Math.max(1, center - minX), (maxPointMargin - center) / Math.max(1, maxX - center));
@@ -668,10 +742,17 @@ function fitAndCenterTarget(target, size, minCentroidMargin, maxCentroidMargin, 
   }
 
   const newCentroid = calculatePolygonCentroid(points);
-  return { points, cx: newCentroid.cx, cy: newCentroid.cy, size };
+  return {
+    points,
+    cx: newCentroid.cx,
+    cy: newCentroid.cy,
+    targetX: newCentroid.cx,
+    targetY: newCentroid.cy,
+    size,
+  };
 }
 
-export function createCenterTarget() {
+export function createCenterTarget(): DetailedCenterTarget {
   const size = 260; // SVG viewBox size
   const minCentroidMargin = 35;
   const maxCentroidMargin = size - 35; // 225
@@ -700,7 +781,7 @@ export function createCenterTarget() {
   return fitAndCenterTarget(fallback, size, minCentroidMargin, maxCentroidMargin, minPointMargin, maxPointMargin);
 }
 
-export function createPourTarget() {
+export function createPourTarget(): PourTarget {
   const capacities = [400, 500, 600, 750, 800, 1000, 1200];
   const capacity = capacities[Math.floor(Math.random() * capacities.length)];
 
@@ -714,31 +795,28 @@ export function createPourTarget() {
   return { capacity, targetVolume, containerStyle };
 }
 
-export function scoreFromPourDifference(targetVol, actualVol, capacity) {
+export function scoreFromPourDifference(targetVol: number, actualVol: number, capacity: number): number {
   const error = Math.abs(actualVol - targetVol);
   const errorPct = (error / capacity) * 100;
   return clampScore(100 - errorPct * 2.5);
 }
 
-export function shortestAngleDifference(a, b) {
+export function shortestAngleDifference(a: number, b: number): number {
   const raw = Math.abs(a - b) % 360;
   return raw > 180 ? 360 - raw : raw;
 }
 
-export function scoreFromTimeDifferenceMs(diffMs) {
+export function scoreFromTimeDifferenceMs(diffMs: number): number {
   return clampScore(100 - diffMs / 30);
 }
 
-export function scoreFromScaleDifference(targetScale, actualScale) {
+export function scoreFromScaleDifference(targetScale: number, actualScale: number): number {
   const targetArea = targetScale * targetScale;
   const actualArea = actualScale * actualScale;
   const relativeError = Math.abs(actualArea - targetArea) / targetArea;
   return clampScore(100 - relativeError * 100);
 }
 
-export function formatSeconds(seconds) {
+export function formatSeconds(seconds: number): string {
   return `${seconds.toFixed(2)}s`;
 }
-
-
-

@@ -1,18 +1,26 @@
 "use client";
 
 import { AnimatePresence, motion, animate, useMotionValue, useMotionValueEvent } from "framer-motion";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ResultFlash from "@/components/result-flash";
 import { getConsolidatedVisual, getResultVisual } from "@/lib/game-utils";
+import type { DetailedConsolidatedVisual } from "@/lib/game-utils";
+import type { GameMode, RoundScoreRecord } from "@/lib/types";
 
 const TOTAL_ROUNDS = 3;
 
-function AnimatedScore({ value }) {
+interface AnimatedScoreProps {
+  value: number;
+}
+
+function AnimatedScore({ value }: AnimatedScoreProps) {
   const motionValue = useMotionValue(0);
-  const [display, setDisplay] = useState(0);
+  const spanRef = useRef<HTMLSpanElement>(null);
 
   useMotionValueEvent(motionValue, "change", (latest) => {
-    setDisplay(Math.round(latest));
+    if (spanRef.current) {
+      spanRef.current.textContent = String(Math.round(latest));
+    }
   });
 
   useEffect(() => {
@@ -26,10 +34,16 @@ function AnimatedScore({ value }) {
     return () => controls.stop();
   }, [value, motionValue]);
 
-  return <span>{display}</span>;
+  return <span ref={spanRef}>0</span>;
 }
 
-function RoundDots({ results, currentRound, totalRounds }) {
+interface RoundDotsProps {
+  results: RoundScoreRecord[];
+  currentRound: number;
+  totalRounds: number;
+}
+
+function RoundDots({ results, currentRound, totalRounds }: RoundDotsProps) {
   return (
     <div className="flex items-center justify-center gap-2.5">
       {Array.from({ length: totalRounds }, (_, i) => {
@@ -39,7 +53,7 @@ function RoundDots({ results, currentRound, totalRounds }) {
         const isCompleted = result != null;
 
         let dotClass = "bg-white/12 ring-1 ring-white/20";
-        let dotStyle = {};
+        let dotStyle: React.CSSProperties = {};
 
         if (isCompleted && result) {
           const visual = getResultVisual(result.score);
@@ -67,12 +81,19 @@ function RoundDots({ results, currentRound, totalRounds }) {
   );
 }
 
-function FinalSummary({ results, consolidatedVisual, averageScore, onPlayAgain }) {
-  const [flashKey] = useState(1);
+interface FinalSummaryProps {
+  results: RoundScoreRecord[];
+  consolidatedVisual: DetailedConsolidatedVisual;
+  averageScore: number;
+  onPlayAgain: () => void;
+}
+
+function FinalSummary({ results, consolidatedVisual, averageScore, onPlayAgain }: FinalSummaryProps) {
+  const [flashKey] = useState<number>(1);
 
   return (
     <section className="relative flex h-full w-full overflow-hidden rounded-[2.1rem] bg-[#0a0a0a] ring-1 ring-white/10 shadow-[0_38px_95px_-45px_rgba(0,0,0,0.95)]">
-      <ResultFlash flashKey={flashKey} tone={consolidatedVisual.tier} />
+      <ResultFlash flashKey={flashKey} tone={consolidatedVisual.tone} />
 
       <div className="relative z-10 grid h-full w-full grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1">
         {/* Left: Score + Remark */}
@@ -158,24 +179,31 @@ function FinalSummary({ results, consolidatedVisual, averageScore, onPlayAgain }
   );
 }
 
-export default function RoundOrchestrator({ modeKey, createTarget, renderMode }) {
-  const [currentRound, setCurrentRound] = useState(0);
-  const [roundResults, setRoundResults] = useState([]);
-  const [phase, setPhase] = useState("playing"); // "playing" | "round-result" | "final-summary"
-  const [roundTargets, setRoundTargets] = useState(() =>
+interface RoundOrchestratorProps<T> {
+  modeKey: GameMode | string;
+  createTarget: () => T;
+  renderMode: (
+    target: T,
+    onRoundComplete: (result: RoundScoreRecord) => void,
+    onNextRound: (() => void) | null,
+    nextRoundLabel: string | null
+  ) => React.ReactNode;
+}
+
+export default function RoundOrchestrator<T>({
+  modeKey,
+  createTarget,
+  renderMode,
+}: RoundOrchestratorProps<T>) {
+  const [currentRound, setCurrentRound] = useState<number>(0);
+  const [roundResults, setRoundResults] = useState<RoundScoreRecord[]>([]);
+  const [phase, setPhase] = useState<"playing" | "round-result" | "final-summary">("playing");
+  const [roundTargets, setRoundTargets] = useState<T[]>(() =>
     Array.from({ length: TOTAL_ROUNDS }, () => createTarget())
   );
 
-  // Reset everything when mode changes
-  useEffect(() => {
-    setCurrentRound(0);
-    setRoundResults([]);
-    setPhase("playing");
-    setRoundTargets(Array.from({ length: TOTAL_ROUNDS }, () => createTarget()));
-  }, [modeKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const onRoundComplete = useCallback(
-    (result) => {
+    (result: RoundScoreRecord) => {
       const newResults = [...roundResults, result];
       setRoundResults(newResults);
       setPhase("round-result");
@@ -269,4 +297,3 @@ export default function RoundOrchestrator({ modeKey, createTarget, renderMode })
     </div>
   );
 }
-

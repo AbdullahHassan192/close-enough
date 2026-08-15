@@ -13,11 +13,11 @@ const rateLimiter = new RateLimiter(components.rateLimiter, {
   submitScore: { kind: "token bucket", rate: 2, period: SECOND, capacity: 2 },
 });
 
-function getRandomInt(min, max) {
+function getRandomInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
-function generateGameCode() {
+function generateGameCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let result = "";
   for (let i = 0; i < 6; i++) {
@@ -26,7 +26,16 @@ function generateGameCode() {
   return result;
 }
 
-function createSliderTarget() {
+function generatePlayerToken(): string {
+  const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  let result = "tok_";
+  for (let i = 0; i < 24; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return result;
+}
+
+function createSliderTarget(): number {
   let candidate = getRandomInt(1, 99);
   while (candidate === 50) {
     candidate = getRandomInt(1, 99);
@@ -34,19 +43,19 @@ function createSliderTarget() {
   return candidate;
 }
 
-function createAngleTarget() {
+function createAngleTarget(): number {
   return getRandomInt(0, 359);
 }
 
-function createTimeTargetSeconds() {
-  return (getRandomInt(100, 1000)) / 100;
+function createTimeTargetSeconds(): number {
+  return getRandomInt(100, 1000) / 100;
 }
 
-function createSizeTargetMultiplier() {
-  return (getRandomInt(130, 350)) / 100;
+function createSizeTargetMultiplier(): number {
+  return getRandomInt(130, 350) / 100;
 }
 
-function createBalanceWeightTarget() {
+function createBalanceWeightTarget(): { mLeft: number; mRight: number; dLeft: number; targetDRight: number } {
   const dLeft = 80;
   let mLeft = getRandomInt(30, 79);
   let mRight = getRandomInt(30, 79);
@@ -61,7 +70,7 @@ function createBalanceWeightTarget() {
   return { mLeft, mRight, dLeft, targetDRight };
 }
 
-function createPourTarget() {
+function createPourTarget(): { capacity: number; targetVolume: number; containerStyle: number } {
   const capacities = [400, 500, 600, 750, 800, 1000, 1200];
   const capacity = capacities[Math.floor(Math.random() * capacities.length)];
   const targetPct = 0.22 + Math.random() * 0.63;
@@ -70,7 +79,7 @@ function createPourTarget() {
   return { capacity, targetVolume, containerStyle };
 }
 
-function calculatePolygonCentroid(points) {
+function calculatePolygonCentroid(points: [number, number][]): { cx: number; cy: number; area: number } {
   let area = 0;
   let cx = 0;
   let cy = 0;
@@ -116,7 +125,7 @@ function calculatePolygonCentroid(points) {
   return { cx: Math.round(cx * 10) / 10, cy: Math.round(cy * 10) / 10, area: Math.abs(area) };
 }
 
-function rotatePoints(points, cx, cy, angleRad) {
+function rotatePoints(points: [number, number][], cx: number, cy: number, angleRad: number): [number, number][] {
   const cos = Math.cos(angleRad);
   const sin = Math.sin(angleRad);
   return points.map(([x, y]) => {
@@ -129,11 +138,18 @@ function rotatePoints(points, cx, cy, angleRad) {
   });
 }
 
-function generateSingleCenterShape(size) {
+interface CenterShapeTarget {
+  points: [number, number][];
+  cx: number;
+  cy: number;
+  size: number;
+}
+
+function generateSingleCenterShape(size: number): CenterShapeTarget {
   const shapeType = Math.floor(Math.random() * 14);
   const center = size / 2;
   const rotAngle = Math.random() * Math.PI * 2;
-  let points = [];
+  let points: [number, number][] = [];
 
   if (shapeType === 0) {
     const numVerts = Math.floor(Math.random() * 7) + 3;
@@ -217,7 +233,6 @@ function generateSingleCenterShape(size) {
       [center - waistW / 2, center],
     ];
   } else if (shapeType === 7) {
-    // Plus / Cross Badge (12 Vertices)
     const armL = 65 + Math.random() * 20;
     const armW = 25 + Math.random() * 15;
     const c = center;
@@ -236,7 +251,6 @@ function generateSingleCenterShape(size) {
       [c - armW / 2, c - armW / 2],
     ];
   } else if (shapeType === 8) {
-    // Spiral Hook / Arc
     const rStart = 75 + Math.random() * 15;
     const rEnd = 30 + Math.random() * 10;
     const thickness = 22 + Math.random() * 12;
@@ -254,7 +268,6 @@ function generateSingleCenterShape(size) {
       points.push([Math.round(center + r * Math.cos(angle)), Math.round(center + r * Math.sin(angle))]);
     }
   } else if (shapeType === 9) {
-    // Lightning Bolt / Zig-Zag
     const w = 45 + Math.random() * 20;
     const h = 75 + Math.random() * 20;
     points = [
@@ -267,7 +280,6 @@ function generateSingleCenterShape(size) {
       [center - w / 2, center + 10],
     ];
   } else if (shapeType === 10) {
-    // Organic Wavy Amoeba / Blob
     const numLobs = 5;
     const steps = numLobs * 2;
     const angleStep = (Math.PI * 2) / steps;
@@ -279,7 +291,6 @@ function generateSingleCenterShape(size) {
       points.push([Math.round(center + r * Math.cos(angle)), Math.round(center + r * Math.sin(angle))]);
     }
   } else if (shapeType === 11) {
-    // Double Chevron / V-Badge
     const w = 80 + Math.random() * 20;
     const h = 70 + Math.random() * 20;
     const vDepth = 30 + Math.random() * 15;
@@ -292,7 +303,6 @@ function generateSingleCenterShape(size) {
       [center - w / 2, center + h / 2],
     ];
   } else if (shapeType === 12) {
-    // Mushroom / Keyhole
     const capR = 45 + Math.random() * 15;
     const stemW = 30 + Math.random() * 15;
     const stemH = 45 + Math.random() * 15;
@@ -323,7 +333,14 @@ function generateSingleCenterShape(size) {
   return { points, cx: centroid.cx, cy: centroid.cy, size };
 }
 
-function fitAndCenterTarget(target, size, minCentroidMargin, maxCentroidMargin, minPointMargin, maxPointMargin) {
+function fitAndCenterTarget(
+  target: CenterShapeTarget,
+  size: number,
+  minCentroidMargin: number,
+  maxCentroidMargin: number,
+  minPointMargin: number,
+  maxPointMargin: number
+): CenterShapeTarget {
   let { points, cx, cy } = target;
   const center = size / 2;
 
@@ -333,10 +350,10 @@ function fitAndCenterTarget(target, size, minCentroidMargin, maxCentroidMargin, 
     points = points.map(([px, py]) => [Math.round(px + shiftX), Math.round(py + shiftY)]);
   }
 
-  let minX = Math.min(...points.map((p) => p[0]));
-  let maxX = Math.max(...points.map((p) => p[0]));
-  let minY = Math.min(...points.map((p) => p[1]));
-  let maxY = Math.max(...points.map((p) => p[1]));
+  const minX = Math.min(...points.map((p) => p[0]));
+  const maxX = Math.max(...points.map((p) => p[0]));
+  const minY = Math.min(...points.map((p) => p[1]));
+  const maxY = Math.max(...points.map((p) => p[1]));
 
   if (minX < minPointMargin || maxX > maxPointMargin || minY < minPointMargin || maxY > maxPointMargin) {
     const scaleX = Math.min(1, (center - minPointMargin) / Math.max(1, center - minX), (maxPointMargin - center) / Math.max(1, maxX - center));
@@ -353,7 +370,7 @@ function fitAndCenterTarget(target, size, minCentroidMargin, maxCentroidMargin, 
   return { points, cx: newCentroid.cx, cy: newCentroid.cy, size };
 }
 
-function createCenterTarget() {
+function createCenterTarget(): CenterShapeTarget {
   const size = 260;
   const minCentroidMargin = 35;
   const maxCentroidMargin = size - 35;
@@ -381,7 +398,7 @@ function createCenterTarget() {
   return fitAndCenterTarget(fallback, size, minCentroidMargin, maxCentroidMargin, minPointMargin, maxPointMargin);
 }
 
-function generateTargetForMode(modeKey) {
+function generateTargetForMode(modeKey: string): unknown {
   if (modeKey === "pour") return createPourTarget();
   if (modeKey === "center") return createCenterTarget();
   if (modeKey === "angle") return createAngleTarget();
@@ -397,6 +414,7 @@ export const createGame = mutation({
     selectedModes: v.array(v.string()),
     turnsPerMode: v.optional(v.number()),
     sessionId: v.optional(v.string()),
+    playerToken: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     // 1. Rate Limit Check
@@ -404,10 +422,10 @@ export const createGame = mutation({
     await rateLimiter.limit(ctx, "createGame", { key: rateKey, throws: true });
 
     // 2. Input Sanitization & Guards
-    const name = args.hostName.trim().slice(0, 20);
-    if (!name) throw new Error("Name is required");
+    const name = args.hostName.trim().slice(0, 10);
+    if (!name) throw new Error("Name is required (max 10 characters)");
 
-    const validModes = ["slider", "pour", "angle", "size", "time", "balance"];
+    const validModes = ["slider", "pour", "angle", "size", "time", "balance", "center"];
     const modes = args.selectedModes.length > 0
       ? args.selectedModes.filter((m) => validModes.includes(m))
       : ["slider", "pour", "angle", "size", "time"];
@@ -425,7 +443,7 @@ export const createGame = mutation({
     }
 
     // Build target map for every selected mode & turn
-    const targetMap = {};
+    const targetMap: Record<string, unknown[]> = {};
     for (const mode of modes) {
       targetMap[mode] = [];
       for (let i = 0; i < turnsCount; i++) {
@@ -445,9 +463,12 @@ export const createGame = mutation({
       lastActiveAt: now,
     });
 
+    const token = args.playerToken?.trim() || generatePlayerToken();
+
     const playerId = await ctx.db.insert("players", {
       gameId,
       playerName: name,
+      playerToken: token,
       scores: [],
       averageScore: 0,
       status: "in_progress",
@@ -463,7 +484,7 @@ export const createGame = mutation({
     await ctx.scheduler.runAfter(GAME_MAX_AGE_MS, internal.games.deleteExpiredGame, { gameId });
     await ctx.scheduler.runAfter(GAME_INACTIVITY_MAX_AGE_MS, internal.games.deleteExpiredGame, { gameId });
 
-    return { gameId, code, playerId };
+    return { gameId, code, playerId, playerToken: token, playerName: name };
   },
 });
 
@@ -471,6 +492,8 @@ export const joinGame = mutation({
   args: {
     code: v.string(),
     playerName: v.string(),
+    playerToken: v.optional(v.string()),
+    isNewAttempt: v.optional(v.boolean()),
     sessionId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -480,8 +503,8 @@ export const joinGame = mutation({
 
     // 2. Input Sanitization
     const formattedCode = args.code.trim().toUpperCase().slice(0, 10);
-    const name = args.playerName.trim().slice(0, 20);
-    if (!name) throw new Error("Name is required");
+    const name = args.playerName.trim().slice(0, 10);
+    if (!name) throw new Error("Name is required (max 10 characters)");
     if (!formattedCode) throw new Error("Game code is required");
 
     const game = await ctx.db.query("games").withIndex("by_code", (q) => q.eq("code", formattedCode)).first();
@@ -493,40 +516,100 @@ export const joinGame = mutation({
     // Touch game activity timestamp
     await ctx.db.patch(game._id, { lastActiveAt: now });
 
-    // Check if player already exists in this game
-    const allPlayers = await ctx.db
+    const providedToken = args.playerToken?.trim();
+
+    // 3. Reconnection Check by Token (if not starting a new attempt)
+    if (providedToken && !args.isNewAttempt) {
+      const playerByToken = await ctx.db
+        .query("players")
+        .withIndex("by_gameId_and_playerToken", (q) =>
+          q.eq("gameId", game._id).eq("playerToken", providedToken)
+        )
+        .first();
+
+      if (playerByToken) {
+        const totalExpectedTurns = (game.selectedModes?.length || 0) * (game.turnsPerMode || 0);
+        const isCompleted =
+          playerByToken.status === "completed" ||
+          (totalExpectedTurns > 0 && playerByToken.scores.length >= totalExpectedTurns);
+
+        if (isCompleted) {
+          if (playerByToken.status !== "completed") {
+            await ctx.db.patch(playerByToken._id, { status: "completed" });
+          }
+          return {
+            gameId: game._id,
+            code: game.code,
+            playerId: playerByToken._id,
+            playerToken: playerByToken.playerToken,
+            playerName: playerByToken.playerName,
+            isReconnected: true,
+            isCompleted: true,
+          };
+        }
+
+        await ctx.db.patch(playerByToken._id, { lastActiveAt: now });
+        await ctx.scheduler.runAfter(INACTIVITY_TIMEOUT_MS, internal.games.checkPlayerTimeout, {
+          playerId: playerByToken._id,
+          expectedScoresCount: playerByToken.scores.length,
+        });
+
+        return {
+          gameId: game._id,
+          code: game.code,
+          playerId: playerByToken._id,
+          playerToken: playerByToken.playerToken,
+          playerName: playerByToken.playerName,
+          isReconnected: true,
+          isCompleted: false,
+        };
+      }
+    }
+
+    // 4. Duplicate Name Check in This Room (case-insensitive)
+    const existingPlayersInRoom = await ctx.db
       .query("players")
       .withIndex("by_gameId", (q) => q.eq("gameId", game._id))
       .collect();
 
-    const existingPlayer = allPlayers.find((p) => p.playerName.toLowerCase() === name.toLowerCase());
+    const normalizedNewName = name.toLowerCase();
+    const collision = existingPlayersInRoom.find(
+      (p) => p.playerName.trim().toLowerCase() === normalizedNewName
+    );
 
-    if (existingPlayer) {
-      const totalExpectedTurns = (game.selectedModes?.length || 0) * (game.turnsPerMode || 0);
-      const isCompleted =
-        existingPlayer.status === "completed" ||
-        (totalExpectedTurns > 0 && existingPlayer.scores.length >= totalExpectedTurns);
-
-      if (isCompleted) {
-        if (existingPlayer.status !== "completed") {
-          await ctx.db.patch(existingPlayer._id, { status: "completed" });
-        }
-        return { gameId: game._id, code: game.code, playerId: existingPlayer._id };
+    if (collision) {
+      // If the collision doc has the SAME token as provided, treat as reconnection with same name
+      if (providedToken && collision.playerToken === providedToken && !args.isNewAttempt) {
+        await ctx.db.patch(collision._id, { lastActiveAt: now });
+        return {
+          gameId: game._id,
+          code: game.code,
+          playerId: collision._id,
+          playerToken: collision.playerToken,
+          playerName: collision.playerName,
+          isReconnected: true,
+          isCompleted: collision.status === "completed",
+        };
       }
 
-      if (existingPlayer.status === "in_progress") {
-        await ctx.db.patch(existingPlayer._id, { lastActiveAt: now });
-        await ctx.scheduler.runAfter(INACTIVITY_TIMEOUT_MS, internal.games.checkPlayerTimeout, {
-          playerId: existingPlayer._id,
-          expectedScoresCount: existingPlayer.scores.length,
-        });
+      // Name is taken by someone else: Generate next available suggestion
+      let counter = 2;
+      let suggested = `${name.slice(0, 7)} ${counter}`;
+      while (existingPlayersInRoom.some((p) => p.playerName.toLowerCase() === suggested.toLowerCase())) {
+        counter++;
+        suggested = `${name.slice(0, 7)} ${counter}`;
       }
-      return { gameId: game._id, code: game.code, playerId: existingPlayer._id };
+
+      throw new Error(`NAME_TAKEN:Name "${name}" is already taken in this room. Suggested: "${suggested}"`);
     }
+
+    // 5. Create New Player (or New Attempt)
+    const newToken = args.isNewAttempt || !providedToken ? generatePlayerToken() : providedToken;
 
     const playerId = await ctx.db.insert("players", {
       gameId: game._id,
       playerName: name,
+      playerToken: newToken,
       scores: [],
       averageScore: 0,
       status: "in_progress",
@@ -538,7 +621,64 @@ export const joinGame = mutation({
       expectedScoresCount: 0,
     });
 
-    return { gameId: game._id, code: game.code, playerId };
+    return {
+      gameId: game._id,
+      code: game.code,
+      playerId,
+      playerToken: newToken,
+      playerName: name,
+      isReconnected: false,
+      isCompleted: false,
+    };
+  },
+});
+
+export const getPlayerSession = query({
+  args: {
+    code: v.string(),
+    playerToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const formattedCode = args.code.trim().toUpperCase();
+    if (!formattedCode || !args.playerToken) return null;
+
+    const game = await ctx.db.query("games").withIndex("by_code", (q) => q.eq("code", formattedCode)).first();
+    if (!game) return null;
+
+    const player = await ctx.db
+      .query("players")
+      .withIndex("by_gameId_and_playerToken", (q) =>
+        q.eq("gameId", game._id).eq("playerToken", args.playerToken)
+      )
+      .first();
+
+    if (!player) return null;
+
+    return {
+      gameId: game._id,
+      code: game.code,
+      playerId: player._id,
+      playerName: player.playerName,
+      playerToken: player.playerToken,
+      status: player.status,
+      scoresCount: player.scores.length,
+      averageScore: player.averageScore,
+    };
+  },
+});
+
+export const getGameTargets = query({
+  args: {
+    code: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const formattedCode = args.code.trim().toUpperCase();
+    if (!formattedCode) return null;
+
+    const game = await ctx.db.query("games").withIndex("by_code", (q) => q.eq("code", formattedCode)).first();
+    if (!game) return null;
+
+    return game.targets;
   },
 });
 
@@ -553,26 +693,32 @@ export const getGame = query({
     const game = await ctx.db.query("games").withIndex("by_code", (q) => q.eq("code", formattedCode)).first();
     if (!game) return null;
 
-    const players = await ctx.db
+    const rawPlayers = await ctx.db
       .query("players")
       .withIndex("by_gameId", (q) => q.eq("gameId", game._id))
       .collect();
 
     // Sort players: completed first, then descending averageScore
-    players.sort((a, b) => {
+    rawPlayers.sort((a, b) => {
       if (b.averageScore !== a.averageScore) {
         return b.averageScore - a.averageScore;
       }
       return (b.scores.length || 0) - (a.scores.length || 0);
     });
 
-    return { game, players };
+    // Sanitize players so private tokens are never exposed over public subscription
+    const players = rawPlayers.map(({ playerToken: _token, ...p }) => p);
+
+    // Exclude heavy targets payload from real-time subscription
+    const { targets: _targets, ...gameWithoutTargets } = game;
+    return { game: gameWithoutTargets, players };
   },
 });
 
 export const submitTurnScore = mutation({
   args: {
     playerId: v.id("players"),
+    playerToken: v.string(),
     mode: v.string(),
     turnIndex: v.number(),
     score: v.number(),
@@ -586,37 +732,38 @@ export const submitTurnScore = mutation({
     const player = await ctx.db.get(args.playerId);
     if (!player) throw new Error("Player not found");
 
+    // 2. Anti-hijacking Session Authorization
+    if (player.playerToken !== args.playerToken) {
+      throw new Error("Unauthorized: Invalid player session token.");
+    }
+
     const game = await ctx.db.get(player.gameId);
     if (!game) throw new Error("Game not found");
 
     const now = Date.now();
-    // Touch game activity timestamp
-    await ctx.db.patch(game._id, { lastActiveAt: now });
 
     const existingScores = [...player.scores];
     
-    // Check if score for this mode & turnIndex already recorded
-    const existingIndex = existingScores.findIndex(
+    // Reject if score for this mode & turnIndex already recorded (prevent cheating via refresh)
+    const alreadySubmitted = existingScores.some(
       (s) => s.mode === args.mode && s.turnIndex === args.turnIndex
     );
 
-    if (existingIndex >= 0) {
-      existingScores[existingIndex] = {
-        mode: args.mode,
-        turnIndex: args.turnIndex,
-        score: args.score,
-        guessDisplay: String(args.guessDisplay).slice(0, 50),
-        targetDisplay: String(args.targetDisplay).slice(0, 50),
-      };
-    } else {
-      existingScores.push({
-        mode: args.mode,
-        turnIndex: args.turnIndex,
-        score: args.score,
-        guessDisplay: String(args.guessDisplay).slice(0, 50),
-        targetDisplay: String(args.targetDisplay).slice(0, 50),
-      });
+    if (alreadySubmitted) {
+      // Silently return success — the score was already recorded
+      const totalScore = existingScores.reduce((acc, curr) => acc + curr.score, 0);
+      const avg = existingScores.length > 0 ? Math.round(totalScore / existingScores.length) : 0;
+      const totalExpectedTurns = game.selectedModes.length * game.turnsPerMode;
+      return { success: true, isCompleted: existingScores.length >= totalExpectedTurns, averageScore: avg };
     }
+
+    existingScores.push({
+      mode: args.mode,
+      turnIndex: args.turnIndex,
+      score: args.score,
+      guessDisplay: String(args.guessDisplay).slice(0, 50),
+      targetDisplay: String(args.targetDisplay).slice(0, 50),
+    });
 
     const totalScore = existingScores.reduce((acc, curr) => acc + curr.score, 0);
     const averageScore = Math.round(totalScore / existingScores.length);
@@ -713,10 +860,18 @@ export const deleteExpiredGame = internalMutation({
 export const cleanupAllExpiredGames = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const allGames = await ctx.db.query("games").collect();
     const now = Date.now();
+    const inactivityCutoff = now - GAME_INACTIVITY_MAX_AGE_MS;
 
-    for (const game of allGames) {
+    // Use index to find potentially expired games in batches
+    const candidateGames = await ctx.db
+      .query("games")
+      .withIndex("by_lastActiveAt", (q) => q.lt("lastActiveAt", inactivityCutoff))
+      .take(50);
+
+    let deletedCount = 0;
+
+    for (const game of candidateGames) {
       const createdAge = now - game.createdAt;
       const inactivityAge = now - (game.lastActiveAt || game.createdAt);
 
@@ -731,8 +886,13 @@ export const cleanupAllExpiredGames = internalMutation({
         }
 
         await ctx.db.delete(game._id);
+        deletedCount++;
       }
+    }
+
+    // If we processed a full batch, schedule continuation for more
+    if (candidateGames.length === 50) {
+      await ctx.scheduler.runAfter(0, internal.games.cleanupAllExpiredGames, {});
     }
   },
 });
-

@@ -1,8 +1,17 @@
 "use client";
 
+import React from "react";
 import ResultFlash from "@/components/result-flash";
+import type { ResultTier } from "@/lib/types";
 
-export default function ModeShell({ flashKey, tone, leftContent, rightContent }) {
+interface ModeShellProps {
+  flashKey: string | number;
+  tone?: ResultTier | null;
+  leftContent: React.ReactNode;
+  rightContent: React.ReactNode;
+}
+
+export default function ModeShell({ flashKey, tone, leftContent, rightContent }: ModeShellProps) {
   return (
     <section className="relative flex h-full w-full overflow-hidden rounded-[2.1rem] bg-[#0a0a0a] ring-1 ring-white/10 shadow-[0_38px_95px_-45px_rgba(0,0,0,0.95)]">
       <ResultFlash flashKey={flashKey} tone={tone} />

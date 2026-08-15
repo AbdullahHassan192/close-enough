@@ -1,8 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import type { ResultTier } from "@/lib/types";
 
-const toneClass = {
+const toneClass: Record<ResultTier, string> = {
   perfect: "bg-emerald-300/45",
   "near-perfect": "bg-emerald-500/40",
   excellent: "bg-lime-500/35",
@@ -13,7 +14,12 @@ const toneClass = {
   cold: "bg-red-800/24",
 };
 
-export default function ResultFlash({ flashKey, tone }) {
+interface ResultFlashProps {
+  flashKey: string | number;
+  tone?: ResultTier | null;
+}
+
+export default function ResultFlash({ flashKey, tone }: ResultFlashProps) {
   return (
     <AnimatePresence>
       {tone ? (

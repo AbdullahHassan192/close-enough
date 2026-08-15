@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import ScoreReveal from "@/components/score-reveal";
 import ModeShell from "@/components/modes/mode-shell";
 import {
@@ -12,15 +12,28 @@ import {
   getResultVisual,
   scoreFromTimeDifferenceMs,
 } from "@/lib/game-utils";
+import type { RoundScoreRecord } from "@/lib/types";
 
-export default function TimeMode({ initialTarget, onRoundComplete, onNextRound, nextRoundLabel }) {
-  const [mode, setMode] = useState(GUESSING);
-  const [targetSeconds, setTargetSeconds] = useState(initialTarget);
-  const [heldSeconds, setHeldSeconds] = useState(null);
-  const [score, setScore] = useState(null);
-  const [flashKey, setFlashKey] = useState(0);
-  const [isHolding, setIsHolding] = useState(false);
-  const holdStartRef = useRef(0);
+interface TimeModeProps {
+  initialTarget: number;
+  onRoundComplete?: (result: RoundScoreRecord) => void;
+  onNextRound?: () => void;
+  nextRoundLabel?: string;
+}
+
+export default function TimeMode({
+  initialTarget,
+  onRoundComplete,
+  onNextRound,
+  nextRoundLabel = "Next Round",
+}: TimeModeProps) {
+  const [mode, setMode] = useState<string>(GUESSING);
+  const [targetSeconds, setTargetSeconds] = useState<number>(initialTarget);
+  const [heldSeconds, setHeldSeconds] = useState<number | null>(null);
+  const [score, setScore] = useState<number | null>(null);
+  const [flashKey, setFlashKey] = useState<number>(0);
+  const [isHolding, setIsHolding] = useState<boolean>(false);
+  const holdStartRef = useRef<number>(0);
 
   const resultVisual = useMemo(() => {
     if (score === null) {
@@ -46,10 +59,10 @@ export default function TimeMode({ initialTarget, onRoundComplete, onNextRound, 
     setMode(REVEALED);
     setIsHolding(false);
     setFlashKey((current) => current + 1);
-    onRoundComplete?.({ score: finalScore, guessDisplay: elapsedSeconds.toFixed(2) + 's', targetDisplay: targetSeconds.toFixed(2) + 's' });
+    onRoundComplete?.({ score: finalScore, guessDisplay: `${elapsedSeconds.toFixed(2)}s`, targetDisplay: `${targetSeconds.toFixed(2)}s` });
   };
 
-  const startHold = (event) => {
+  const startHold = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (!isGuessing) {
       return;
     }
@@ -60,7 +73,7 @@ export default function TimeMode({ initialTarget, onRoundComplete, onNextRound, 
     setIsHolding(true);
   };
 
-  const endHold = (event) => {
+  const endHold = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -101,14 +114,14 @@ export default function TimeMode({ initialTarget, onRoundComplete, onNextRound, 
       ) : (
         <ScoreReveal
           targetDisplay={formatSeconds(targetSeconds)}
-          score={score}
+          score={score ?? 0}
           scoreToneClass={resultVisual?.scoreClass}
           guessToneClass={resultVisual?.guessClass}
           tierLabel={resultVisual?.label}
           remark={resultVisual?.remark}
           animateGuess
-          animatedGuessValue={heldSeconds}
-          guessFormatter={(value) => formatSeconds(value)}
+          animatedGuessValue={heldSeconds ?? 0}
+          guessFormatter={(value: number) => formatSeconds(value)}
         />
       )}
     </AnimatePresence>

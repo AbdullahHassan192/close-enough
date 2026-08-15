@@ -1,25 +1,47 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useState } from "react";
+import React, { useState } from "react";
 import ResultFlash from "@/components/result-flash";
-import { getConsolidatedVisual, getResultVisual } from "@/lib/game-utils";
+import { getConsolidatedVisual } from "@/lib/game-utils";
+import type { PlayerId, PublicPlayerDoc } from "@/lib/types";
 
-export default function MultiplayerLeaderboard({ game, players, currentPlayerId, onPlayAgain }) {
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [copiedCode, setCopiedCode] = useState(false);
+interface MultiplayerLeaderboardProps {
+  game: {
+    code: string;
+    hostName: string;
+    selectedModes: string[];
+    turnsPerMode: number;
+    status: string;
+    createdAt: number;
+    lastActiveAt?: number;
+  };
+  players: PublicPlayerDoc[];
+  currentPlayerId: PlayerId;
+  onPlayAgain: () => void;
+  onPlayAgainInRoom?: () => void;
+}
+
+export default function MultiplayerLeaderboard({
+  game,
+  players,
+  currentPlayerId,
+  onPlayAgain,
+  onPlayAgainInRoom,
+}: MultiplayerLeaderboardProps) {
+  const [copiedLink, setCopiedLink] = useState<boolean>(false);
+  const [copiedCode, setCopiedCode] = useState<boolean>(false);
 
   const currentPlayer = players.find((p) => p._id === currentPlayerId);
   const playerAverage = currentPlayer ? currentPlayer.averageScore : 0;
   const consolidatedVisual = getConsolidatedVisual(playerAverage);
 
-  const shareableUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/?game=${game.code}`
-      : `/?game=${game.code}`;
-
   const copyLink = () => {
-    navigator.clipboard.writeText(shareableUrl);
+    const url =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/?game=${game.code}`
+        : `/?game=${game.code}`;
+    navigator.clipboard.writeText(url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
@@ -32,7 +54,7 @@ export default function MultiplayerLeaderboard({ game, players, currentPlayerId,
 
   return (
     <section className="relative flex h-full w-full overflow-hidden rounded-[2.1rem] bg-[#0a0a0a] ring-1 ring-white/10 shadow-[0_38px_95px_-45px_rgba(0,0,0,0.95)]">
-      <ResultFlash flashKey={1} tone={consolidatedVisual.tier} />
+      <ResultFlash flashKey={1} tone={consolidatedVisual.tone} />
 
       <div className="relative z-10 grid h-full w-full grid-rows-[auto_1fr_auto] lg:grid-cols-[1fr_1.2fr] lg:grid-rows-1 overflow-y-auto">
         {/* Left Side: Personal Result & Snarky Comment */}
@@ -169,13 +191,22 @@ export default function MultiplayerLeaderboard({ game, players, currentPlayerId,
             </div>
           </div>
 
-          <div className="mt-6">
+          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+            {onPlayAgainInRoom ? (
+              <button
+                type="button"
+                onClick={onPlayAgainInRoom}
+                className="font-display h-13 flex-1 rounded-2xl bg-white/12 text-xs font-black uppercase tracking-[0.16em] text-white ring-1 ring-white/20 transition-transform hover:bg-white/20 hover:scale-[1.01]"
+              >
+                Play Again (New Name)
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={onPlayAgain}
-              className="font-display h-14 w-full rounded-2xl bg-white text-sm font-black uppercase tracking-[0.16em] text-black transition-transform hover:scale-[1.01]"
+              className="font-display h-13 flex-1 rounded-2xl bg-white text-xs font-black uppercase tracking-[0.16em] text-black transition-transform hover:scale-[1.01]"
             >
-              Play Another Game
+              Main Menu
             </button>
           </div>
         </div>

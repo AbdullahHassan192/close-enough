@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Archivo_Black, Space_Grotesk } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -15,14 +16,18 @@ const archivoBlack = Archivo_Black({
   weight: "400",
 });
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Close Enough",
   description: "Fast-paced slider match game MVP",
 };
 
 import ConvexClientProvider from "@/components/convex-client-provider";
 
-export default function RootLayout({ children }) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
     <html
       lang="en"

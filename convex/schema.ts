@@ -11,11 +11,13 @@ export default defineSchema({
     status: v.string(), // "active" | "completed"
     createdAt: v.number(),
     lastActiveAt: v.optional(v.number()),
-  }).index("by_code", ["code"]),
+  }).index("by_code", ["code"])
+    .index("by_lastActiveAt", ["lastActiveAt"]),
 
   players: defineTable({
     gameId: v.id("games"),
     playerName: v.string(),
+    playerToken: v.optional(v.string()),
     scores: v.array(
       v.object({
         mode: v.string(),
@@ -29,5 +31,7 @@ export default defineSchema({
     status: v.string(), // "in_progress" | "completed"
     completedAt: v.optional(v.number()),
     lastActiveAt: v.optional(v.number()),
-  }).index("by_gameId", ["gameId"]),
+  }).index("by_gameId", ["gameId"])
+    .index("by_gameId_and_playerToken", ["gameId", "playerToken"])
+    .index("by_gameId_and_playerName", ["gameId", "playerName"]),
 });

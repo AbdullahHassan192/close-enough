@@ -3,14 +3,23 @@
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { useEffect, useState } from "react";
 
+interface GuessSliderProps {
+  value: number;
+  onChange: (value: number) => void;
+  disabled?: boolean;
+  target?: number | null;
+  isRevealed?: boolean;
+  barClass?: string;
+}
+
 export default function GuessSlider({
   value,
   onChange,
-  disabled,
+  disabled = false,
   target = null,
   isRevealed = false,
   barClass = "bg-white",
-}) {
+}: GuessSliderProps) {
   const clampedValue = Math.min(100, Math.max(0, value));
   const [isDragging, setIsDragging] = useState(false);
   const rawValue = useMotionValue(clampedValue);
@@ -19,7 +28,7 @@ export default function GuessSlider({
     damping: 58,
     mass: 0.22,
   });
-  const fillWidth = useTransform(springValue, (latest) => `${latest}%`);
+  const fillScaleX = useTransform(springValue, (latest) => latest / 100);
   const orbLeft = useTransform(springValue, (latest) => `${latest}%`);
 
   useEffect(() => {
@@ -37,10 +46,10 @@ export default function GuessSlider({
         <div className="pointer-events-none absolute inset-x-0 top-1/2 h-4 -translate-y-1/2 rounded-full bg-white/12" />
 
         <motion.div
-          className={`pointer-events-none absolute left-0 top-1/2 h-4 -translate-y-1/2 rounded-full transition-colors duration-300 ${
+          className={`pointer-events-none absolute left-0 top-1/2 h-4 w-full -translate-y-1/2 origin-left rounded-full transition-colors duration-300 ${
             isRevealed ? barClass : "bg-white"
           }`}
-          style={{ width: fillWidth }}
+          style={{ scaleX: fillScaleX }}
         />
 
         {/* Target Ghost Marker on Revealed (matching Size & Angle Match aesthetics) */}

@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import ScoreReveal from "@/components/score-reveal";
 import ModeShell from "@/components/modes/mode-shell";
 import {
@@ -12,8 +12,9 @@ import {
   getResultVisual,
   shortestAngleDifference,
 } from "@/lib/game-utils";
+import type { RoundScoreRecord } from "@/lib/types";
 
-function angleFromPointer(event, dialElement) {
+function angleFromPointer(event: React.PointerEvent<HTMLDivElement>, dialElement: HTMLDivElement): number {
   const rect = dialElement.getBoundingClientRect();
   const centerX = rect.left + rect.width / 2;
   const centerY = rect.top + rect.height / 2;
@@ -24,15 +25,35 @@ function angleFromPointer(event, dialElement) {
   return (degrees + 90 + 360) % 360;
 }
 
-export default function AngleMode({ initialTarget, onRoundComplete, onNextRound, nextRoundLabel }) {
-  const [mode, setMode] = useState(GUESSING);
-  const [targetAngle, setTargetAngle] = useState(initialTarget);
-  const [guessAngle, setGuessAngle] = useState(0);
-  const [revealedAngle, setRevealedAngle] = useState(null);
-  const [score, setScore] = useState(null);
-  const [flashKey, setFlashKey] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const dialRef = useRef(null);
+interface AngleModeProps {
+  initialTarget: number;
+  onRoundComplete?: (result: RoundScoreRecord) => void;
+  onNextRound?: () => void;
+  nextRoundLabel?: string;
+}
+
+export default function AngleMode({
+  initialTarget,
+  onRoundComplete,
+  onNextRound,
+  nextRoundLabel = "Next Round",
+}: AngleModeProps) {
+  const [mode, setMode] = useState<string>(GUESSING);
+  const [targetAngle, setTargetAngle] = useState<number>(initialTarget);
+  const [guessAngle, setGuessAngle] = useState<number>(0);
+  const [revealedAngle, setRevealedAngle] = useState<number | null>(null);
+  const [score, setScore] = useState<number | null>(null);
+  const [flashKey, setFlashKey] = useState<number>(0);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const dialRef = useRef<HTMLDivElement>(null);
+  const pendingAngleRef = useRef<number | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
+    };
+  }, []);
 
   const resultVisual = useMemo(() => {
     if (score === null) {
@@ -53,7 +74,7 @@ export default function AngleMode({ initialTarget, onRoundComplete, onNextRound,
     setScore(finalScore);
     setMode(REVEALED);
     setFlashKey((current) => current + 1);
-    onRoundComplete?.({ score: finalScore, guessDisplay: finalGuess + '°', targetDisplay: targetAngle + '°' });
+    onRoundComplete?.({ score: finalScore, guessDisplay: `${finalGuess}°`, targetDisplay: `${targetAngle}°` });
   };
 
   const resetRound = () => {
@@ -65,7 +86,7 @@ export default function AngleMode({ initialTarget, onRoundComplete, onNextRound,
     setIsDragging(false);
   };
 
-  const onDialPointerDown = (event) => {
+  const onDialPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!isGuessing || !dialRef.current) {
       return;
     }
@@ -75,15 +96,25 @@ export default function AngleMode({ initialTarget, onRoundComplete, onNextRound,
     setGuessAngle(angleFromPointer(event, dialRef.current));
   };
 
-  const onDialPointerMove = (event) => {
+  const onDialPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!isGuessing || !isDragging || !dialRef.current) {
       return;
     }
 
-    setGuessAngle(angleFromPointer(event, dialRef.current));
+    pendingAngleRef.current = angleFromPointer(event, dialRef.current);
+
+    if (!rafIdRef.current) {
+      rafIdRef.current = requestAnimationFrame(() => {
+        if (pendingAngleRef.current !== null) {
+          setGuessAngle(pendingAngleRef.current);
+          pendingAngleRef.current = null;
+        }
+        rafIdRef.current = null;
+      });
+    }
   };
 
-  const onDialPointerUp = (event) => {
+  const onDialPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -117,7 +148,7 @@ export default function AngleMode({ initialTarget, onRoundComplete, onNextRound,
         <ScoreReveal
           targetDisplay={`${targetAngle}°`}
           guessDisplay={`${revealedAngle}°`}
-          score={score}
+          score={score ?? 0}
           scoreToneClass={resultVisual?.scoreClass}
           guessToneClass={resultVisual?.guessClass}
           tierLabel={resultVisual?.label}
@@ -156,8 +187,9 @@ export default function AngleMode({ initialTarget, onRoundComplete, onNextRound,
 
           <div className="absolute left-1/2 top-1/2 h-0 w-0">
             <motion.div
-              className={`absolute left-[-0.2rem] top-[-6.6rem] h-[6.6rem] w-[0.4rem] rounded-full ${isGuessing ? "bg-white/90" : resultVisual?.lineClass ?? "bg-white"
-                }`}
+              className={`absolute left-[-0.2rem] top-[-6.6rem] h-[6.6rem] w-[0.4rem] rounded-full ${
+                isGuessing ? "bg-white/90" : resultVisual?.lineClass ?? "bg-white"
+              }`}
               animate={{ rotate: displayGuessAngle ?? 0 }}
               transition={{ type: "spring", stiffness: 240, damping: 22, mass: 0.75 }}
               style={{ transformOrigin: "50% 100%" }}

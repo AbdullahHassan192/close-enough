@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import AngleMode from "@/components/modes/angle-mode";
 import BalanceMode from "@/components/modes/balance-mode";
 import CenterMode from "@/components/modes/center-mode";
@@ -25,8 +25,24 @@ import {
   createSliderTarget,
   createTimeTargetSeconds,
 } from "@/lib/game-utils";
+import { getStoredGlobalPlayerName, getStoredPlayerSession } from "@/lib/multiplayer-session";
+import type {
+  BalanceTarget,
+  GameMode,
+  InitialTargetsMap,
+  MultiplayerViewState,
+  PlayerId,
+  PourTarget,
+  RoundScoreRecord,
+} from "@/lib/types";
+import type { DetailedCenterTarget } from "@/lib/game-utils";
 
-const modeOptions = [
+interface ModeOption {
+  key: GameMode;
+  label: string;
+}
+
+const modeOptions: ModeOption[] = [
   { key: "slider", label: "Slider Match" },
   { key: "pour", label: "Volume Pour" },
   { key: "center", label: "Center Spot" },
@@ -36,39 +52,34 @@ const modeOptions = [
   { key: "size", label: "Size Match" },
 ];
 
-export default function GameSelectorApp({ initialTargets }) {
+interface GameSelectorAppProps {
+  initialTargets: InitialTargetsMap;
+  initialGameCode?: string;
+}
+
+export default function GameSelectorApp({
+  initialTargets: _initialTargets,
+  initialGameCode,
+}: GameSelectorAppProps) {
   const { isConfigured: isConvexConfigured } = useConvexStatus();
 
   // App view modes: "home" | "solo" | "mp-setup" | "mp-lobby" | "mp-playing"
-  const [viewState, setViewState] = useState("home");
-  const [currentGameMode, setCurrentGameMode] = useState("slider");
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [viewState, setViewState] = useState<MultiplayerViewState>(() =>
+    initialGameCode ? "mp-lobby" : "home"
+  );
+  const [currentGameMode, setCurrentGameMode] = useState<GameMode>("slider");
+  const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
 
   // Multiplayer active room state
-  const [mpCode, setMpCode] = useState("");
-  const [mpPlayerId, setMpPlayerId] = useState(null);
-  const [mpPlayerName, setMpPlayerName] = useState("");
-  const [inputCode, setInputCode] = useState("");
-  const [codeError, setCodeError] = useState("");
-
-  // Check URL query params for ?game=CODE
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const savedName = localStorage.getItem("close_enough_player_name") || "";
-      if (savedName) setMpPlayerName(savedName);
-
-      const params = new URLSearchParams(window.location.search);
-      const gameParam = params.get("game");
-      if (gameParam) {
-        const cleaned = gameParam.trim().toUpperCase();
-        setMpCode(cleaned);
-        setViewState("mp-lobby");
-      }
-    }
-  }, []);
+  const [mpCode, setMpCode] = useState<string>(() => initialGameCode || "");
+  const [mpPlayerId, setMpPlayerId] = useState<PlayerId | null>(null);
+  const [mpPlayerToken, setMpPlayerToken] = useState<string>("");
+  const [mpPlayerName, setMpPlayerName] = useState<string>("");
+  const [inputCode, setInputCode] = useState<string>("");
+  const [codeError, setCodeError] = useState<string>("");
 
   useEffect(() => {
-    const onKeyDown = (event) => {
+    const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setIsMenuOpen(false);
       }
@@ -81,7 +92,7 @@ export default function GameSelectorApp({ initialTargets }) {
     return modeOptions.find((option) => option.key === currentGameMode)?.label ?? "Slider Match";
   }, [currentGameMode]);
 
-  const createModeTarget = useCallback((modeKey) => {
+  const createModeTarget = useCallback((modeKey: GameMode) => {
     if (modeKey === "pour") return createPourTarget();
     if (modeKey === "center") return createCenterTarget();
     if (modeKey === "angle") return createAngleTarget();
@@ -92,27 +103,81 @@ export default function GameSelectorApp({ initialTargets }) {
   }, []);
 
   const renderMode = useCallback(
-    (target, onRoundComplete, onNextRound, nextRoundLabel) => {
+    (
+      target: unknown,
+      onRoundComplete: (result: RoundScoreRecord) => void,
+      onNextRound: (() => void) | null,
+      nextRoundLabel: string | null
+    ) => {
       const mode = currentGameMode;
       if (mode === "pour") {
-        return <PourMode initialTarget={target} onRoundComplete={onRoundComplete} onNextRound={onNextRound} nextRoundLabel={nextRoundLabel} />;
+        return (
+          <PourMode
+            initialTarget={target as PourTarget}
+            onRoundComplete={onRoundComplete}
+            onNextRound={onNextRound ?? undefined}
+            nextRoundLabel={nextRoundLabel ?? undefined}
+          />
+        );
       }
       if (mode === "center") {
-        return <CenterMode initialTarget={target} onRoundComplete={onRoundComplete} onNextRound={onNextRound} nextRoundLabel={nextRoundLabel} />;
+        return (
+          <CenterMode
+            initialTarget={target as DetailedCenterTarget}
+            onRoundComplete={onRoundComplete}
+            onNextRound={onNextRound ?? undefined}
+            nextRoundLabel={nextRoundLabel ?? undefined}
+          />
+        );
       }
       if (mode === "angle") {
-        return <AngleMode initialTarget={target} onRoundComplete={onRoundComplete} onNextRound={onNextRound} nextRoundLabel={nextRoundLabel} />;
+        return (
+          <AngleMode
+            initialTarget={target as number}
+            onRoundComplete={onRoundComplete}
+            onNextRound={onNextRound ?? undefined}
+            nextRoundLabel={nextRoundLabel ?? undefined}
+          />
+        );
       }
       if (mode === "time") {
-        return <TimeMode initialTarget={target} onRoundComplete={onRoundComplete} onNextRound={onNextRound} nextRoundLabel={nextRoundLabel} />;
+        return (
+          <TimeMode
+            initialTarget={target as number}
+            onRoundComplete={onRoundComplete}
+            onNextRound={onNextRound ?? undefined}
+            nextRoundLabel={nextRoundLabel ?? undefined}
+          />
+        );
       }
       if (mode === "balance") {
-        return <BalanceMode initialTarget={target} onRoundComplete={onRoundComplete} onNextRound={onNextRound} nextRoundLabel={nextRoundLabel} />;
+        return (
+          <BalanceMode
+            initialTarget={target as BalanceTarget}
+            onRoundComplete={onRoundComplete}
+            onNextRound={onNextRound ?? undefined}
+            nextRoundLabel={nextRoundLabel ?? undefined}
+          />
+        );
       }
       if (mode === "size") {
-        return <SizeMode initialTarget={target} onRoundComplete={onRoundComplete} onNextRound={onNextRound} nextRoundLabel={nextRoundLabel} />;
+        return (
+          <SizeMode
+            initialTarget={target as number}
+            onRoundComplete={onRoundComplete}
+            onNextRound={onNextRound ?? undefined}
+            nextRoundLabel={nextRoundLabel ?? undefined}
+          />
+        );
       }
-      return <SliderMode initialTarget={target} onRoundComplete={onRoundComplete} onNextRound={onNextRound} nextRoundLabel={nextRoundLabel} />;
+      return (
+        <SliderMode
+          initialTarget={target as number}
+          onRoundComplete={onRoundComplete}
+          onNextRound={onNextRound ?? undefined}
+          nextRoundLabel={nextRoundLabel ?? undefined}
+        />
+      );
     },
     [currentGameMode]
   );
@@ -121,12 +186,12 @@ export default function GameSelectorApp({ initialTargets }) {
     return createModeTarget(currentGameMode);
   }, [currentGameMode, createModeTarget]);
 
-  const selectMode = (modeKey) => {
+  const selectMode = (modeKey: GameMode) => {
     setCurrentGameMode(modeKey);
     setIsMenuOpen(false);
   };
 
-  const handleJoinByCode = (e) => {
+  const handleJoinByCode = (e: React.FormEvent) => {
     e.preventDefault();
     const formatted = inputCode.trim().toUpperCase();
     if (!formatted) {
@@ -135,26 +200,41 @@ export default function GameSelectorApp({ initialTargets }) {
     }
     setCodeError("");
     setMpCode(formatted);
+    const session = getStoredPlayerSession(formatted);
+    if (session) {
+      setMpPlayerId(session.playerId);
+      setMpPlayerToken(session.playerToken);
+      setMpPlayerName(session.playerName);
+      setViewState("mp-playing");
+    } else {
+      setViewState("mp-lobby");
+    }
+  };
+
+  const onMpGameCreated = (code: string, playerId: PlayerId, playerName: string, playerToken: string) => {
+    setMpCode(code);
+    setMpPlayerId(playerId);
+    setMpPlayerToken(playerToken);
+    setMpPlayerName(playerName);
+    setViewState("mp-playing");
+  };
+
+  const onStartMpGame = (code: string, playerId: PlayerId, playerName: string, playerToken: string) => {
+    setMpCode(code);
+    setMpPlayerId(playerId);
+    setMpPlayerToken(playerToken);
+    setMpPlayerName(playerName);
+    setViewState("mp-playing");
+  };
+
+  const onPlayAgainInRoom = () => {
     setViewState("mp-lobby");
-  };
-
-  const onMpGameCreated = (code, playerId, playerName) => {
-    setMpCode(code);
-    setMpPlayerId(playerId);
-    setMpPlayerName(playerName);
-    setViewState("mp-playing");
-  };
-
-  const onStartMpGame = (code, playerId, playerName) => {
-    setMpCode(code);
-    setMpPlayerId(playerId);
-    setMpPlayerName(playerName);
-    setViewState("mp-playing");
   };
 
   const exitMpGame = () => {
     setMpCode("");
     setMpPlayerId(null);
+    setMpPlayerToken("");
     setViewState("home");
     if (typeof window !== "undefined" && window.location.search) {
       window.history.replaceState({}, document.title, window.location.pathname);
@@ -288,17 +368,20 @@ export default function GameSelectorApp({ initialTargets }) {
             <MultiplayerLobby
               code={mpCode}
               initialPlayerId={mpPlayerId}
+              initialPlayerToken={mpPlayerToken}
               initialName={mpPlayerName}
               onStartGame={onStartMpGame}
               onBackToHome={exitMpGame}
             />
           )}
 
-          {viewState === "mp-playing" && (
+          {viewState === "mp-playing" && mpPlayerId && (
             <MultiplayerGame
               code={mpCode}
               playerId={mpPlayerId}
+              playerToken={mpPlayerToken}
               onExit={exitMpGame}
+              onPlayAgainInRoom={onPlayAgainInRoom}
             />
           )}
 

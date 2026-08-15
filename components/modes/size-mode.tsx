@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import ScoreReveal from "@/components/score-reveal";
 import ModeShell from "@/components/modes/mode-shell";
 import {
@@ -11,24 +11,34 @@ import {
   getResultVisual,
   scoreFromScaleDifference,
 } from "@/lib/game-utils";
+import type { RoundScoreRecord } from "@/lib/types";
 
 const MAX_SCALE = 4.8;
 
-export default function SizeMode({ initialTarget, onRoundComplete, onNextRound, nextRoundLabel }) {
-  const [mode, setMode] = useState(GUESSING);
-  const [targetScale, setTargetScale] = useState(initialTarget);
-  const [currentScale, setCurrentScale] = useState(1);
-  const [revealedScale, setRevealedScale] = useState(null);
-  const [score, setScore] = useState(null);
-  const [flashKey, setFlashKey] = useState(0);
-  const [isGrowing, setIsGrowing] = useState(false);
-  const frameRef = useRef(null);
-  const lastTsRef = useRef(0);
-  const scaleRef = useRef(1);
+interface SizeModeProps {
+  initialTarget: number;
+  onRoundComplete?: (result: RoundScoreRecord) => void;
+  onNextRound?: () => void;
+  nextRoundLabel?: string;
+}
 
-  useEffect(() => {
-    scaleRef.current = currentScale;
-  }, [currentScale]);
+export default function SizeMode({
+  initialTarget,
+  onRoundComplete,
+  onNextRound,
+  nextRoundLabel = "Next Round",
+}: SizeModeProps) {
+  const [mode, setMode] = useState<string>(GUESSING);
+  const [targetScale, setTargetScale] = useState<number>(initialTarget);
+  const [currentScale, setCurrentScale] = useState<number>(1);
+  const [revealedScale, setRevealedScale] = useState<number | null>(null);
+  const [score, setScore] = useState<number | null>(null);
+  const [flashKey, setFlashKey] = useState<number>(0);
+  const [isGrowing, setIsGrowing] = useState<boolean>(false);
+  const frameRef = useRef<number | null>(null);
+  const lastTsRef = useRef<number>(0);
+  const scaleRef = useRef<number>(1);
+  const frameCountRef = useRef<number>(0);
 
   useEffect(() => {
     return () => {
@@ -71,10 +81,10 @@ export default function SizeMode({ initialTarget, onRoundComplete, onNextRound, 
     setScore(finalScore);
     setMode(REVEALED);
     setFlashKey((current) => current + 1);
-    onRoundComplete?.({ score: finalScore, guessDisplay: finalScale.toFixed(2) + 'x', targetDisplay: targetScale.toFixed(2) + 'x' });
+    onRoundComplete?.({ score: finalScore, guessDisplay: `${finalScale.toFixed(2)}x`, targetDisplay: `${targetScale.toFixed(2)}x` });
   };
 
-  const tickGrowth = (timestamp) => {
+  const tickGrowth = (timestamp: number) => {
     if (!lastTsRef.current) {
       lastTsRef.current = timestamp;
     }
@@ -82,11 +92,18 @@ export default function SizeMode({ initialTarget, onRoundComplete, onNextRound, 
     const deltaSeconds = (timestamp - lastTsRef.current) / 1000;
     lastTsRef.current = timestamp;
 
-    setCurrentScale((previous) => Math.min(MAX_SCALE, previous + deltaSeconds * 0.72));
+    scaleRef.current = Math.min(MAX_SCALE, scaleRef.current + deltaSeconds * 0.72);
+
+    // Throttle React renders to every 3rd frame (~20fps)
+    frameCountRef.current++;
+    if (frameCountRef.current % 3 === 0) {
+      setCurrentScale(scaleRef.current);
+    }
+
     frameRef.current = requestAnimationFrame(tickGrowth);
   };
 
-  const startGrowing = (event) => {
+  const startGrowing = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (!isGuessing || isGrowing) {
       return;
     }
@@ -98,7 +115,7 @@ export default function SizeMode({ initialTarget, onRoundComplete, onNextRound, 
     frameRef.current = requestAnimationFrame(tickGrowth);
   };
 
-  const onGrowPointerUp = (event) => {
+  const onGrowPointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -115,6 +132,7 @@ export default function SizeMode({ initialTarget, onRoundComplete, onNextRound, 
     setMode(GUESSING);
     lastTsRef.current = 0;
     scaleRef.current = 1;
+    frameCountRef.current = 0;
   };
 
   const leftContent = (
@@ -142,8 +160,8 @@ export default function SizeMode({ initialTarget, onRoundComplete, onNextRound, 
       ) : (
         <ScoreReveal
           targetDisplay={`${targetScale.toFixed(2)}x`}
-          guessDisplay={`${revealedScale.toFixed(2)}x`}
-          score={score}
+          guessDisplay={`${(revealedScale ?? 0).toFixed(2)}x`}
+          score={score ?? 0}
           scoreToneClass={resultVisual?.scoreClass}
           guessToneClass={resultVisual?.guessClass}
           tierLabel={resultVisual?.label}
@@ -172,7 +190,9 @@ export default function SizeMode({ initialTarget, onRoundComplete, onNextRound, 
           ) : null}
 
           <motion.div
-            className={`absolute z-10 h-16 w-16 rounded-full ${isGuessing ? "bg-white/85" : resultVisual?.lineClass ?? "bg-white"}`}
+            className={`absolute z-10 h-16 w-16 rounded-full ${
+              isGuessing ? "bg-white/85" : resultVisual?.lineClass ?? "bg-white"
+            }`}
             animate={{ scale: displayedScale ?? 1 }}
             transition={{ type: "spring", stiffness: 180, damping: 22, mass: 0.7 }}
           />

@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import ScoreReveal from "@/components/score-reveal";
 import ModeShell from "@/components/modes/mode-shell";
 import {
@@ -10,9 +10,15 @@ import {
   clampScore,
   createCenterTarget,
   getResultVisual,
+  type DetailedCenterTarget,
 } from "@/lib/game-utils";
+import type { RoundScoreRecord } from "@/lib/types";
 
-function coordsFromPointer(event, containerElement, size) {
+function coordsFromPointer(
+  event: React.PointerEvent<HTMLDivElement>,
+  containerElement: HTMLDivElement,
+  size: number
+): { x: number; y: number } {
   const rect = containerElement.getBoundingClientRect();
   const relX = event.clientX - rect.left;
   const relY = event.clientY - rect.top;
@@ -21,15 +27,41 @@ function coordsFromPointer(event, containerElement, size) {
   return { x: Math.round(x), y: Math.round(y) };
 }
 
-export default function CenterMode({ initialTarget, onRoundComplete, onNextRound, nextRoundLabel }) {
-  const [mode, setMode] = useState(GUESSING);
-  const [targetConfig, setTargetConfig] = useState(initialTarget);
-  const [guessPos, setGuessPos] = useState({ x: 130, y: 130 });
-  const [revealedPos, setRevealedPos] = useState(null);
-  const [score, setScore] = useState(null);
-  const [flashKey, setFlashKey] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const svgRef = useRef(null);
+interface CenterPos {
+  x: number;
+  y: number;
+  error?: number;
+}
+
+interface CenterModeProps {
+  initialTarget: DetailedCenterTarget;
+  onRoundComplete?: (result: RoundScoreRecord) => void;
+  onNextRound?: () => void;
+  nextRoundLabel?: string;
+}
+
+export default function CenterMode({
+  initialTarget,
+  onRoundComplete,
+  onNextRound,
+  nextRoundLabel = "Next Round",
+}: CenterModeProps) {
+  const [mode, setMode] = useState<string>(GUESSING);
+  const [targetConfig, setTargetConfig] = useState<DetailedCenterTarget>(initialTarget);
+  const [guessPos, setGuessPos] = useState<CenterPos>({ x: 130, y: 130 });
+  const [revealedPos, setRevealedPos] = useState<CenterPos | null>(null);
+  const [score, setScore] = useState<number | null>(null);
+  const [flashKey, setFlashKey] = useState<number>(0);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const svgRef = useRef<HTMLDivElement>(null);
+  const pendingPosRef = useRef<CenterPos | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
+    };
+  }, []);
 
   const resultVisual = useMemo(() => {
     if (score === null) return null;
@@ -51,7 +83,7 @@ export default function CenterMode({ initialTarget, onRoundComplete, onNextRound
     setScore(finalScore);
     setMode(REVEALED);
     setFlashKey((current) => current + 1);
-    onRoundComplete?.({ score: finalScore, guessDisplay: '(' + guessPos.x + ', ' + guessPos.y + ')', targetDisplay: '(' + cx + ', ' + cy + ')' });
+    onRoundComplete?.({ score: finalScore, guessDisplay: `(${guessPos.x}, ${guessPos.y})`, targetDisplay: `(${cx}, ${cy})` });
   };
 
   const resetRound = () => {
@@ -63,26 +95,37 @@ export default function CenterMode({ initialTarget, onRoundComplete, onNextRound
     setIsDragging(false);
   };
 
-  const onPointerDown = (event) => {
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!isGuessing || !svgRef.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     setIsDragging(true);
     setGuessPos(coordsFromPointer(event, svgRef.current, size));
   };
 
-  const onPointerMove = (event) => {
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!isGuessing || !isDragging || !svgRef.current) return;
-    setGuessPos(coordsFromPointer(event, svgRef.current, size));
+
+    pendingPosRef.current = coordsFromPointer(event, svgRef.current, size);
+
+    if (!rafIdRef.current) {
+      rafIdRef.current = requestAnimationFrame(() => {
+        if (pendingPosRef.current !== null) {
+          setGuessPos(pendingPosRef.current);
+          pendingPosRef.current = null;
+        }
+        rafIdRef.current = null;
+      });
+    }
   };
 
-  const onPointerUp = (event) => {
+  const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
     setIsDragging(false);
   };
 
-  const activePos = isGuessing ? guessPos : revealedPos;
+  const activePos = isGuessing ? guessPos : (revealedPos ?? guessPos);
 
   const leftContent = (
     <AnimatePresence mode="wait">
@@ -109,8 +152,8 @@ export default function CenterMode({ initialTarget, onRoundComplete, onNextRound
       ) : (
         <ScoreReveal
           targetDisplay={`(${cx}, ${cy})`}
-          guessDisplay={`(${revealedPos.x}, ${revealedPos.y})`}
-          score={score}
+          guessDisplay={`(${revealedPos?.x ?? 0}, ${revealedPos?.y ?? 0})`}
+          score={score ?? 0}
           scoreToneClass={resultVisual?.scoreClass}
           guessToneClass={resultVisual?.guessClass}
           tierLabel={resultVisual?.label}

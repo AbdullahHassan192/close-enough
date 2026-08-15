@@ -1,32 +1,70 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { getConsolidatedVisual } from "@/lib/game-utils";
+import {
+  clearPlayerSession,
+  getStoredGlobalPlayerName,
+  getStoredPlayerSession,
+  savePlayerSession,
+} from "@/lib/multiplayer-session";
+import type { PlayerId } from "@/lib/types";
 
-export default function MultiplayerLobby({ code, initialPlayerId, initialName, onStartGame, onBackToHome }) {
+interface MultiplayerLobbyProps {
+  code: string;
+  initialPlayerId?: PlayerId | null;
+  initialPlayerToken?: string | null;
+  initialName?: string;
+  onStartGame: (code: string, playerId: PlayerId, name: string, playerToken: string) => void;
+  onBackToHome: () => void;
+}
+
+export default function MultiplayerLobby({
+  code,
+  initialPlayerId,
+  initialPlayerToken,
+  initialName,
+  onStartGame,
+  onBackToHome,
+}: MultiplayerLobbyProps) {
   const gameData = useQuery(api.games.getGame, { code });
   const joinGameMutation = useMutation(api.games.joinGame);
 
-  const [playerName, setPlayerName] = useState(() => initialName || "");
-  const [playerId, setPlayerId] = useState(() => initialPlayerId || null);
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [copiedCode, setCopiedCode] = useState(false);
-  const [error, setError] = useState("");
-  const [isJoining, setIsJoining] = useState(false);
+  const [playerName, setPlayerName] = useState<string>(() => {
+    if (initialName) return initialName;
+    const session = getStoredPlayerSession(code);
+    if (session?.playerName) return session.playerName;
+    return getStoredGlobalPlayerName();
+  });
+  const [playerId, setPlayerId] = useState<PlayerId | null>(() => {
+    if (initialPlayerId) return initialPlayerId;
+    const session = getStoredPlayerSession(code);
+    return session?.playerId || null;
+  });
+  const [playerToken, setPlayerToken] = useState<string | null>(() => {
+    if (initialPlayerToken) return initialPlayerToken;
+    const session = getStoredPlayerSession(code);
+    return session?.playerToken || null;
+  });
+  const [copiedLink, setCopiedLink] = useState<boolean>(false);
+  const [copiedCode, setCopiedCode] = useState<boolean>(false);
+  const [error, setError] = useState<string>("");
+  const [suggestedName, setSuggestedName] = useState<string>("");
+  const [isJoining, setIsJoining] = useState<boolean>(false);
 
   const game = gameData?.game;
   const players = gameData?.players || [];
-
-  const shareableUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/?game=${code}`
-      : `/?game=${code}`;
+  const currentPlayer = players.find((p) => p._id === playerId);
 
   const copyLink = () => {
-    navigator.clipboard.writeText(shareableUrl);
+    const url =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/?game=${code}`
+        : `/?game=${code}`;
+    navigator.clipboard.writeText(url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
@@ -37,27 +75,65 @@ export default function MultiplayerLobby({ code, initialPlayerId, initialName, o
     setTimeout(() => setCopiedCode(false), 2000);
   };
 
-  const handleJoin = async (e) => {
-    e.preventDefault();
-    const name = playerName.trim().slice(0, 10);
-    if (!name) {
+  const handleJoin = async (e: React.FormEvent, overrideName?: string, isNewRun = false) => {
+    if (e) e.preventDefault();
+    const nameToUse = (overrideName || playerName).trim().slice(0, 10);
+    if (!nameToUse) {
       setError("Please enter your name (max 10 chars).");
       return;
     }
     setIsJoining(true);
     setError("");
+    setSuggestedName("");
 
     try {
-      const result = await joinGameMutation({ code, playerName: name });
-      if (typeof window !== "undefined") {
-        localStorage.setItem("close_enough_player_name", name);
+      const result = await joinGameMutation({
+        code,
+        playerName: nameToUse,
+        playerToken: isNewRun ? undefined : playerToken || undefined,
+        isNewAttempt: isNewRun,
+      });
+
+      const effectiveToken = result.playerToken || "";
+      const effectivePlayerId = result.playerId as PlayerId;
+
+      savePlayerSession(code, {
+        playerId: effectivePlayerId,
+        playerToken: effectiveToken,
+        playerName: nameToUse,
+      });
+
+      setPlayerId(effectivePlayerId);
+      setPlayerToken(effectiveToken || null);
+      setPlayerName(nameToUse);
+      onStartGame(code, effectivePlayerId, nameToUse, effectiveToken);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Could not join game.";
+      if (msg.includes("NAME_TAKEN:")) {
+        const suggestedMatch = msg.match(/Suggested:\s*"([^"\r\n]+)"/i);
+        const suggested = suggestedMatch ? suggestedMatch[1].trim() : "";
+        const reasonMatch = msg.match(/NAME_TAKEN:\s*([^.\r\n]+(?:\.|\s|$))/i);
+        const mainMsg = reasonMatch ? reasonMatch[1].trim() : `Name "${nameToUse}" is already taken in this room.`;
+
+        setError(mainMsg);
+        setSuggestedName(suggested);
+      } else {
+        console.error("Failed to join game:", err);
+        setError(msg);
       }
-      setPlayerId(result.playerId);
-      onStartGame(code, result.playerId, name);
-    } catch (err) {
-      console.error("Failed to join game:", err);
-      setError(err.message || "Could not join game.");
       setIsJoining(false);
+    }
+  };
+
+  const handleStartNewAttempt = () => {
+    clearPlayerSession(code);
+    setPlayerId(null);
+    setPlayerToken(null);
+    setError("");
+    setSuggestedName("");
+    // Suggest a new attempt name
+    if (playerName) {
+      setPlayerName(`${playerName.slice(0, 7)} 2`.slice(0, 10));
     }
   };
 
@@ -71,7 +147,7 @@ export default function MultiplayerLobby({ code, initialPlayerId, initialName, o
     );
   }
 
-  if (gameData === null) {
+  if (gameData === null || !game) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-4 rounded-[2rem] bg-[#0c0c0c] p-8 text-center ring-1 ring-white/10">
         <p className="font-display text-xl text-red-400">Game Not Found</p>
@@ -89,8 +165,10 @@ export default function MultiplayerLobby({ code, initialPlayerId, initialName, o
     );
   }
 
-  const hasJoined = Boolean(playerId);
+  const hasJoined = Boolean(playerId && playerToken && currentPlayer);
+  const isCompleted = currentPlayer?.status === "completed";
   const totalExpectedTurns = (game.selectedModes?.length || 5) * (game.turnsPerMode || 3);
+  const currentTurnsPlayed = currentPlayer?.scores?.length || 0;
 
   return (
     <motion.div
@@ -143,7 +221,7 @@ export default function MultiplayerLobby({ code, initialPlayerId, initialName, o
 
         {/* Name Input if not joined yet */}
         {!hasJoined ? (
-          <form onSubmit={handleJoin} className="space-y-3 rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
+          <form onSubmit={(e) => handleJoin(e)} className="space-y-3 rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
             <label className="block text-[0.68rem] font-semibold uppercase tracking-[0.25em] text-white/60">
               Enter Your Name <span className="text-white/35">(Max 10 chars)</span>
             </label>
@@ -152,7 +230,11 @@ export default function MultiplayerLobby({ code, initialPlayerId, initialName, o
                 type="text"
                 maxLength={10}
                 value={playerName}
-                onChange={(e) => setPlayerName(e.target.value.slice(0, 10))}
+                onChange={(e) => {
+                  setPlayerName(e.target.value.slice(0, 10));
+                  setError("");
+                  setSuggestedName("");
+                }}
                 placeholder="e.g. Jordan"
                 className="h-12 flex-1 rounded-xl bg-white/[0.06] px-4 font-mono text-sm uppercase tracking-wider text-white placeholder-white/25 outline-none ring-1 ring-white/14 focus:ring-2 focus:ring-white/40"
               />
@@ -164,9 +246,66 @@ export default function MultiplayerLobby({ code, initialPlayerId, initialName, o
                 {isJoining ? "Joining..." : "Join Game"}
               </button>
             </div>
-            {error ? <p className="text-xs text-red-400">{error}</p> : null}
+
+            {/* Collision warning + 1-click suggested nickname button */}
+            {error ? (
+              <div className="space-y-2 rounded-xl bg-red-500/10 p-3 ring-1 ring-red-500/25">
+                <p className="text-xs font-medium text-red-400">{error}</p>
+                {suggestedName ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlayerName(suggestedName);
+                      setError("");
+                      handleJoin(null as unknown as React.FormEvent, suggestedName, false);
+                    }}
+                    className="flex items-center gap-2 rounded-lg bg-white/15 px-3 py-2 text-xs font-bold text-white ring-1 ring-white/30 transition hover:bg-white/25 active:scale-95"
+                  >
+                    <span>Use suggested:</span>
+                    <span className="font-mono text-emerald-300 font-black tracking-wider">
+                      {suggestedName}
+                    </span>
+                    <span className="text-[0.65rem] text-white/60 font-normal">→ Click to Join</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </form>
-        ) : null}
+        ) : (
+          <div className="flex items-center justify-between rounded-2xl bg-white/[0.05] p-4 ring-1 ring-white/12">
+            <div>
+              <p className="text-[0.62rem] font-semibold uppercase tracking-[0.25em] text-white/45">
+                Connected As
+              </p>
+              <p className="font-display text-base font-black tracking-wide text-white uppercase">
+                {currentPlayer?.playerName}{" "}
+                <span className="text-xs font-normal text-emerald-400">
+                  {isCompleted ? "• Completed" : `• Playing Turn ${currentTurnsPlayed + 1}/${totalExpectedTurns}`}
+                </span>
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (currentPlayer) {
+                    onStartGame(code, currentPlayer._id, currentPlayer.playerName, playerToken || "");
+                  }
+                }}
+                className="font-display rounded-xl bg-white px-4 py-2 text-xs font-black uppercase tracking-wider text-black transition hover:bg-white/90 active:scale-95 shadow-md"
+              >
+                {isCompleted ? "View Results" : "Resume Game"}
+              </button>
+              <button
+                type="button"
+                onClick={handleStartNewAttempt}
+                className="rounded-xl bg-white/10 px-3.5 py-2 text-[0.65rem] font-bold uppercase tracking-wider text-white/80 hover:bg-white/20 ring-1 ring-white/15"
+              >
+                Change Name
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Players Joined in Room with Live Scores & Turn Progress */}
         <div className="space-y-3">
@@ -250,13 +389,13 @@ export default function MultiplayerLobby({ code, initialPlayerId, initialName, o
           Home
         </button>
 
-        {hasJoined ? (
+        {hasJoined && playerId && playerToken ? (
           <button
             type="button"
-            onClick={() => onStartGame(code, playerId, playerName)}
+            onClick={() => onStartGame(code, playerId, playerName, playerToken)}
             className="font-display h-13 flex-1 rounded-xl bg-white text-xs font-black uppercase tracking-[0.18em] text-black transition-transform hover:scale-[1.01]"
           >
-            Start Playing
+            {isCompleted ? "View Full Standings" : "Continue Playing"}
           </button>
         ) : null}
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import ScoreReveal from "@/components/score-reveal";
 import ModeShell from "@/components/modes/mode-shell";
 import {
@@ -11,21 +11,35 @@ import {
   getResultVisual,
   scoreFromPourDifference,
 } from "@/lib/game-utils";
+import type { PourTarget, RoundScoreRecord } from "@/lib/types";
 
-export default function PourMode({ initialTarget, onRoundComplete, onNextRound, nextRoundLabel }) {
-  const [mode, setMode] = useState(GUESSING);
-  const [targetConfig, setTargetConfig] = useState(initialTarget);
-  const [currentVol, setCurrentVol] = useState(0);
-  const [revealedVol, setRevealedVol] = useState(null);
-  const [score, setScore] = useState(null);
-  const [flashKey, setFlashKey] = useState(0);
-  const [isPouring, setIsPouring] = useState(false);
-  const [wavePhase, setWavePhase] = useState(0);
+interface PourModeProps {
+  initialTarget: PourTarget;
+  onRoundComplete?: (result: RoundScoreRecord) => void;
+  onNextRound?: () => void;
+  nextRoundLabel?: string;
+}
 
-  const frameRef = useRef(null);
-  const lastTsRef = useRef(0);
-  const volRef = useRef(0);
-  const isPouringRef = useRef(false);
+export default function PourMode({
+  initialTarget,
+  onRoundComplete,
+  onNextRound,
+  nextRoundLabel = "Next Round",
+}: PourModeProps) {
+  const [mode, setMode] = useState<string>(GUESSING);
+  const [targetConfig, setTargetConfig] = useState<PourTarget>(initialTarget);
+  const [renderState, setRenderState] = useState<{ vol: number; wave: number }>({ vol: 0, wave: 0 });
+  const [revealedVol, setRevealedVol] = useState<number | null>(null);
+  const [score, setScore] = useState<number | null>(null);
+  const [flashKey, setFlashKey] = useState<number>(0);
+  const [isPouring, setIsPouring] = useState<boolean>(false);
+
+  const frameRef = useRef<number | null>(null);
+  const lastTsRef = useRef<number>(0);
+  const volRef = useRef<number>(0);
+  const wavePhaseRef = useRef<number>(0);
+  const frameCountRef = useRef<number>(0);
+  const isPouringRef = useRef<boolean>(false);
 
   const resultVisual = useMemo(() => {
     if (score === null) return null;
@@ -34,10 +48,6 @@ export default function PourMode({ initialTarget, onRoundComplete, onNextRound, 
 
   const isGuessing = mode === GUESSING;
   const { capacity, targetVolume, containerStyle } = targetConfig;
-
-  useEffect(() => {
-    volRef.current = currentVol;
-  }, [currentVol]);
 
   useEffect(() => {
     isPouringRef.current = isPouring;
@@ -70,10 +80,10 @@ export default function PourMode({ initialTarget, onRoundComplete, onNextRound, 
     setScore(finalScore);
     setMode(REVEALED);
     setFlashKey((current) => current + 1);
-    onRoundComplete?.({ score: finalScore, guessDisplay: finalVol + ' mL', targetDisplay: targetVolume + ' mL' });
+    onRoundComplete?.({ score: finalScore, guessDisplay: `${finalVol} mL`, targetDisplay: `${targetVolume} mL` });
   };
 
-  const tickPour = (timestamp) => {
+  const tickPour = (timestamp: number) => {
     if (!lastTsRef.current) lastTsRef.current = timestamp;
     const deltaSeconds = (timestamp - lastTsRef.current) / 1000;
     lastTsRef.current = timestamp;
@@ -81,8 +91,14 @@ export default function PourMode({ initialTarget, onRoundComplete, onNextRound, 
     // Pour speed: fills container in ~3.6 seconds
     const pourSpeed = capacity / 3.6;
 
-    setCurrentVol((prev) => Math.min(capacity, prev + pourSpeed * deltaSeconds));
-    setWavePhase((prev) => (prev + deltaSeconds * 12) % (Math.PI * 2));
+    volRef.current = Math.min(capacity, volRef.current + pourSpeed * deltaSeconds);
+    wavePhaseRef.current = (wavePhaseRef.current + deltaSeconds * 12) % (Math.PI * 2);
+
+    // Throttle React renders to every 3rd frame (~20fps) instead of 60fps
+    frameCountRef.current++;
+    if (frameCountRef.current % 3 === 0) {
+      setRenderState({ vol: volRef.current, wave: wavePhaseRef.current });
+    }
 
     if (volRef.current < capacity && isPouringRef.current) {
       frameRef.current = requestAnimationFrame(tickPour);
@@ -91,7 +107,7 @@ export default function PourMode({ initialTarget, onRoundComplete, onNextRound, 
     }
   };
 
-  const startPouring = (event) => {
+  const startPouring = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (!isGuessing || isPouring) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -100,7 +116,7 @@ export default function PourMode({ initialTarget, onRoundComplete, onNextRound, 
     frameRef.current = requestAnimationFrame(tickPour);
   };
 
-  const onPourPointerUp = (event) => {
+  const onPourPointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -110,16 +126,17 @@ export default function PourMode({ initialTarget, onRoundComplete, onNextRound, 
   const resetRound = () => {
     stopPouring();
     setTargetConfig(createPourTarget());
-    setCurrentVol(0);
+    setRenderState({ vol: 0, wave: 0 });
     setRevealedVol(null);
     setScore(null);
     setMode(GUESSING);
     lastTsRef.current = 0;
     volRef.current = 0;
-    setWavePhase(0);
+    wavePhaseRef.current = 0;
+    frameCountRef.current = 0;
   };
 
-  const displayVol = isGuessing ? currentVol : revealedVol;
+  const displayVol = isGuessing ? renderState.vol : revealedVol;
   const fillFraction = Math.min(1, (displayVol ?? 0) / capacity);
 
   // Vessel Geometry Parameters
@@ -177,8 +194,8 @@ export default function PourMode({ initialTarget, onRoundComplete, onNextRound, 
 
   // Wave path for organic liquid surface (spans full canvas width so clipPath fills entire vessel base)
   const waveAmplitude = isPouring ? 3.5 : 0;
-  const w1 = Math.sin(wavePhase) * waveAmplitude;
-  const w2 = Math.cos(wavePhase * 1.3) * waveAmplitude;
+  const w1 = Math.sin(renderState.wave) * waveAmplitude;
+  const w2 = Math.cos(renderState.wave * 1.3) * waveAmplitude;
 
   const surfaceWavePath = `
     M -20 ${liquidY}
@@ -192,7 +209,7 @@ export default function PourMode({ initialTarget, onRoundComplete, onNextRound, 
   // Measurement Ticks Generation (Revealed)
   const numTicks = 5;
   const ticks = useMemo(() => {
-    const list = [];
+    const list: { volMark: number; markY: number }[] = [];
     for (let i = 1; i <= numTicks; i++) {
       const volMark = Math.round((capacity / numTicks) * i);
       const markY = botY - (volMark / capacity) * vesselH;
@@ -220,14 +237,14 @@ export default function PourMode({ initialTarget, onRoundComplete, onNextRound, 
           </div>
 
           <p className="max-w-md text-sm text-white/55 sm:text-base">
-            Hold the pour button to stream liquid into the glass. Release when you estimate you've reached {targetVolume} mL.
+            Hold the pour button to stream liquid into the glass. Release when you estimate you&apos;ve reached {targetVolume} mL.
           </p>
         </motion.div>
       ) : (
         <ScoreReveal
           targetDisplay={`${targetVolume} mL`}
           guessDisplay={`${revealedVol} mL`}
-          score={score}
+          score={score ?? 0}
           scoreToneClass={resultVisual?.scoreClass}
           guessToneClass={resultVisual?.guessClass}
           tierLabel={resultVisual?.label}

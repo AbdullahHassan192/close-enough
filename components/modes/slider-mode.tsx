@@ -6,18 +6,31 @@ import GuessSlider from "@/components/guess-slider";
 import ScoreReveal from "@/components/score-reveal";
 import ModeShell from "@/components/modes/mode-shell";
 import { GUESSING, REVEALED, clampScore, createSliderTarget, getResultVisual } from "@/lib/game-utils";
+import type { RoundScoreRecord } from "@/lib/types";
 
-function calculateScore(target, guess) {
+function calculateScore(target: number, guess: number): number {
   return clampScore(100 - Math.abs(target - guess));
 }
 
-export default function SliderMode({ initialTarget, onRoundComplete, onNextRound, nextRoundLabel }) {
-  const [mode, setMode] = useState(GUESSING);
-  const [target, setTarget] = useState(initialTarget);
-  const [guess, setGuess] = useState(50);
-  const [revealedGuess, setRevealedGuess] = useState(null);
-  const [score, setScore] = useState(null);
-  const [flashKey, setFlashKey] = useState(0);
+interface SliderModeProps {
+  initialTarget: number;
+  onRoundComplete?: (result: RoundScoreRecord) => void;
+  onNextRound?: () => void;
+  nextRoundLabel?: string;
+}
+
+export default function SliderMode({
+  initialTarget,
+  onRoundComplete,
+  onNextRound,
+  nextRoundLabel = "Next Round",
+}: SliderModeProps) {
+  const [mode, setMode] = useState<string>(GUESSING);
+  const [target, setTarget] = useState<number>(initialTarget);
+  const [guess, setGuess] = useState<number>(50);
+  const [revealedGuess, setRevealedGuess] = useState<number | null>(null);
+  const [score, setScore] = useState<number | null>(null);
+  const [flashKey, setFlashKey] = useState<number>(0);
 
   const resultVisual = useMemo(() => {
     if (score === null) {
@@ -72,7 +85,7 @@ export default function SliderMode({ initialTarget, onRoundComplete, onNextRound
         <ScoreReveal
           target={target}
           guess={revealedGuess}
-          score={score}
+          score={score ?? 0}
           scoreToneClass={resultVisual?.scoreClass}
           guessToneClass={resultVisual?.guessClass}
           tierLabel={resultVisual?.label}
