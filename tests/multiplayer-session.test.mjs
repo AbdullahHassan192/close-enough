@@ -56,20 +56,23 @@ async function runTests() {
   let suggestedName = "";
 
   try {
-    await client.mutation(api.games.joinGame, {
+    const imposterJoinResult = await client.mutation(api.games.joinGame, {
       code: roomCode,
       playerName: "Alex",
     });
+    if (imposterJoinResult && imposterJoinResult.success === false && imposterJoinResult.error === "NAME_TAKEN") {
+      duplicateRejected = true;
+      suggestedName = imposterJoinResult.suggestedName || "";
+    }
   } catch (err) {
     duplicateRejected = true;
-    const msg = err.message || "";
+    const msg = (err && err.data) ? String(err.data) : (err.message || "");
     if (msg.includes("NAME_TAKEN:")) {
-      const match = msg.match(/Suggested: "([^"]+)"/);
+      const match = msg.match(/Suggested:\s*"([^"]+)"/i);
       if (match && match[1]) {
         suggestedName = match[1].trim();
       }
     }
-    assert(true, `Duplicate name 'Alex' was rejected with server error.`);
   }
 
   assert(duplicateRejected, "Duplicate name join was properly blocked");
@@ -101,7 +104,8 @@ async function runTests() {
     });
   } catch (err) {
     hijackBlocked = true;
-    assert(err.message.includes("Unauthorized") || err.message.includes("Invalid player session token"), `Score hijack blocked: ${err.message.split("\n")[0]}`);
+    const msg = (err && err.data) ? String(err.data) : (err.message || "");
+    assert(msg.includes("Unauthorized") || msg.includes("Invalid player session token"), `Score hijack blocked: ${msg.split("\n")[0]}`);
   }
   assert(hijackBlocked, "Score tampering with wrong token was blocked by server");
 

@@ -275,6 +275,7 @@ export default function MultiplayerGame({
 }: MultiplayerGameProps) {
   const gameQueryData = useQuery(api.games.getGame, { code });
   const gameTargets = useQuery(api.games.getGameTargets, { code });
+  const isCompletedOnEntryRef = useRef<boolean | null>(null);
 
   const game = gameQueryData?.game;
   const players = gameQueryData?.players || [];
@@ -341,9 +342,12 @@ export default function MultiplayerGame({
   const turnsPerMode = game.turnsPerMode || 3;
   const scoresCount = player.scores?.length || 0;
   const totalExpected = selectedModes.length * turnsPerMode;
-  const isCompleted = scoresCount >= totalExpected || player.status === "completed";
 
-  if (isCompleted) {
+  if (isCompletedOnEntryRef.current === null) {
+    isCompletedOnEntryRef.current = scoresCount >= totalExpected || player.status === "completed";
+  }
+
+  if (isCompletedOnEntryRef.current) {
     return (
       <MultiplayerLeaderboard
         game={game}

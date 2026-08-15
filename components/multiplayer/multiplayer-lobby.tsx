@@ -94,8 +94,25 @@ export default function MultiplayerLobby({
         isNewAttempt: isNewRun,
       });
 
-      const effectiveToken = result.playerToken || "";
-      const effectivePlayerId = result.playerId as PlayerId;
+      if (result && "success" in result && !result.success) {
+        if (result.error === "NAME_TAKEN") {
+          setError(result.message);
+          setSuggestedName(result.suggestedName || "");
+        } else {
+          setError(result.message || "Could not join game.");
+        }
+        setIsJoining(false);
+        return;
+      }
+
+      const effectiveToken = ("playerToken" in result && result.playerToken) ? result.playerToken : "";
+      const effectivePlayerId = ("playerId" in result ? result.playerId : null) as PlayerId;
+
+      if (!effectivePlayerId) {
+        setError("Could not join game. Please try again.");
+        setIsJoining(false);
+        return;
+      }
 
       savePlayerSession(code, {
         playerId: effectivePlayerId,
@@ -108,18 +125,31 @@ export default function MultiplayerLobby({
       setPlayerName(nameToUse);
       onStartGame(code, effectivePlayerId, nameToUse, effectiveToken);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Could not join game.";
-      if (msg.includes("NAME_TAKEN:")) {
-        const suggestedMatch = msg.match(/Suggested:\s*"([^"\r\n]+)"/i);
+      let rawMsg = "";
+      if (err && typeof err === "object" && "data" in err && typeof (err as { data: unknown }).data === "string") {
+        rawMsg = (err as { data: string }).data;
+      } else if (err instanceof Error) {
+        rawMsg = err.message;
+      } else {
+        rawMsg = String(err);
+      }
+
+      if (rawMsg.includes("NAME_TAKEN:")) {
+        const suggestedMatch = rawMsg.match(/Suggested:\s*"([^"\r\n]+)"/i);
         const suggested = suggestedMatch ? suggestedMatch[1].trim() : "";
-        const reasonMatch = msg.match(/NAME_TAKEN:\s*([^.\r\n]+(?:\.|\s|$))/i);
+        const reasonMatch = rawMsg.match(/NAME_TAKEN:\s*([^.\r\n]+(?:\.|\s|$))/i);
         const mainMsg = reasonMatch ? reasonMatch[1].trim() : `Name "${nameToUse}" is already taken in this room.`;
 
         setError(mainMsg);
         setSuggestedName(suggested);
       } else {
         console.error("Failed to join game:", err);
-        setError(msg);
+        const cleanMsg = rawMsg
+          .replace(/^\[CONVEX[^\]]*\]\s*/i, "")
+          .replace(/^Uncaught ConvexError:\s*/i, "")
+          .replace(/Server Error Called by client/i, "Unable to join room. Please check the code or try again.")
+          .trim();
+        setError(cleanMsg || "Could not join game.");
       }
       setIsJoining(false);
     }
@@ -384,7 +414,7 @@ export default function MultiplayerLobby({
         <button
           type="button"
           onClick={onBackToHome}
-          className="h-13 rounded-xl bg-white/5 px-5 text-xs font-semibold uppercase tracking-[0.2em] text-white/60 hover:bg-white/10"
+          className="flex h-12 min-h-[3rem] items-center justify-center rounded-xl bg-white/5 px-5 text-xs font-semibold uppercase tracking-[0.2em] text-white/60 hover:bg-white/10 active:scale-[0.98]"
         >
           Home
         </button>
@@ -393,7 +423,7 @@ export default function MultiplayerLobby({
           <button
             type="button"
             onClick={() => onStartGame(code, playerId, playerName, playerToken)}
-            className="font-display h-13 flex-1 rounded-xl bg-white text-xs font-black uppercase tracking-[0.18em] text-black transition-transform hover:scale-[1.01]"
+            className="font-display flex h-12 min-h-[3rem] flex-1 items-center justify-center rounded-xl bg-white px-6 text-xs font-black uppercase tracking-[0.18em] text-black transition-transform hover:scale-[1.01] active:scale-[0.98]"
           >
             {isCompleted ? "View Full Standings" : "Continue Playing"}
           </button>

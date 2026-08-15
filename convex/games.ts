@@ -1,6 +1,6 @@
 import { mutation, query, internalMutation } from "./_generated/server";
 import { internal, components } from "./_generated/api";
-import { v } from "convex/values";
+import { v, ConvexError } from "convex/values";
 import { RateLimiter, MINUTE, SECOND } from "@convex-dev/rate-limiter";
 
 const INACTIVITY_TIMEOUT_MS = 2 * 60 * 1000; // 2 minutes
@@ -423,7 +423,7 @@ export const createGame = mutation({
 
     // 2. Input Sanitization & Guards
     const name = args.hostName.trim().slice(0, 10);
-    if (!name) throw new Error("Name is required (max 10 characters)");
+    if (!name) throw new ConvexError("Name is required (max 10 characters)");
 
     const validModes = ["slider", "pour", "angle", "size", "time", "balance", "center"];
     const modes = args.selectedModes.length > 0
@@ -504,12 +504,20 @@ export const joinGame = mutation({
     // 2. Input Sanitization
     const formattedCode = args.code.trim().toUpperCase().slice(0, 10);
     const name = args.playerName.trim().slice(0, 10);
-    if (!name) throw new Error("Name is required (max 10 characters)");
-    if (!formattedCode) throw new Error("Game code is required");
+    if (!name) {
+      return { success: false as const, error: "INVALID_NAME" as const, message: "Name is required (max 10 characters)" };
+    }
+    if (!formattedCode) {
+      return { success: false as const, error: "INVALID_CODE" as const, message: "Game code is required" };
+    }
 
     const game = await ctx.db.query("games").withIndex("by_code", (q) => q.eq("code", formattedCode)).first();
     if (!game) {
-      throw new Error(`No active game found with code "${formattedCode}".`);
+      return {
+        success: false as const,
+        error: "GAME_NOT_FOUND" as const,
+        message: `No active game found with code "${formattedCode}".`,
+      };
     }
 
     const now = Date.now();
@@ -538,6 +546,7 @@ export const joinGame = mutation({
             await ctx.db.patch(playerByToken._id, { status: "completed" });
           }
           return {
+            success: true as const,
             gameId: game._id,
             code: game.code,
             playerId: playerByToken._id,
@@ -555,6 +564,7 @@ export const joinGame = mutation({
         });
 
         return {
+          success: true as const,
           gameId: game._id,
           code: game.code,
           playerId: playerByToken._id,
@@ -582,6 +592,7 @@ export const joinGame = mutation({
       if (providedToken && collision.playerToken === providedToken && !args.isNewAttempt) {
         await ctx.db.patch(collision._id, { lastActiveAt: now });
         return {
+          success: true as const,
           gameId: game._id,
           code: game.code,
           playerId: collision._id,
@@ -600,7 +611,12 @@ export const joinGame = mutation({
         suggested = `${name.slice(0, 7)} ${counter}`;
       }
 
-      throw new Error(`NAME_TAKEN:Name "${name}" is already taken in this room. Suggested: "${suggested}"`);
+      return {
+        success: false as const,
+        error: "NAME_TAKEN" as const,
+        message: `Name "${name}" is already taken in this room.`,
+        suggestedName: suggested,
+      };
     }
 
     // 5. Create New Player (or New Attempt)
@@ -622,6 +638,7 @@ export const joinGame = mutation({
     });
 
     return {
+      success: true as const,
       gameId: game._id,
       code: game.code,
       playerId,
@@ -730,15 +747,15 @@ export const submitTurnScore = mutation({
     await rateLimiter.limit(ctx, "submitScore", { key: args.playerId, throws: true });
 
     const player = await ctx.db.get(args.playerId);
-    if (!player) throw new Error("Player not found");
+    if (!player) throw new ConvexError("Player not found");
 
     // 2. Anti-hijacking Session Authorization
     if (player.playerToken !== args.playerToken) {
-      throw new Error("Unauthorized: Invalid player session token.");
+      throw new ConvexError("Unauthorized: Invalid player session token.");
     }
 
     const game = await ctx.db.get(player.gameId);
-    if (!game) throw new Error("Game not found");
+    if (!game) throw new ConvexError("Game not found");
 
     const now = Date.now();
 

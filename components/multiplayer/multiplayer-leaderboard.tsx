@@ -56,7 +56,7 @@ export default function MultiplayerLeaderboard({
     <section className="relative flex h-full w-full overflow-hidden rounded-[2.1rem] bg-[#0a0a0a] ring-1 ring-white/10 shadow-[0_38px_95px_-45px_rgba(0,0,0,0.95)]">
       <ResultFlash flashKey={1} tone={consolidatedVisual.tone} />
 
-      <div className="relative z-10 grid h-full w-full grid-rows-[auto_1fr_auto] lg:grid-cols-[1fr_1.2fr] lg:grid-rows-1 overflow-y-auto">
+      <div className="relative z-10 flex h-full w-full flex-col lg:grid lg:grid-cols-[1fr_1.2fr] overflow-y-auto">
         {/* Left Side: Personal Result & Snarky Comment */}
         <div className="flex flex-col justify-between border-b border-white/10 p-5 sm:p-7 lg:border-b-0 lg:border-r lg:p-9 xl:p-11">
           <motion.div
@@ -191,20 +191,20 @@ export default function MultiplayerLeaderboard({
             </div>
           </div>
 
-          <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             {onPlayAgainInRoom ? (
               <button
                 type="button"
                 onClick={onPlayAgainInRoom}
-                className="font-display h-13 flex-1 rounded-2xl bg-white/12 text-xs font-black uppercase tracking-[0.16em] text-white ring-1 ring-white/20 transition-transform hover:bg-white/20 hover:scale-[1.01]"
+                className="font-display flex h-14 min-h-[3.5rem] w-full flex-1 items-center justify-center rounded-2xl bg-white/12 px-6 py-4 text-xs sm:text-sm font-black uppercase tracking-[0.16em] text-white ring-1 ring-white/20 transition-all hover:bg-white/20 hover:scale-[1.01] active:scale-[0.98]"
               >
-                Play Again (New Name)
+                Play Again
               </button>
             ) : null}
             <button
               type="button"
               onClick={onPlayAgain}
-              className="font-display h-13 flex-1 rounded-2xl bg-white text-xs font-black uppercase tracking-[0.16em] text-black transition-transform hover:scale-[1.01]"
+              className="font-display flex h-14 min-h-[3.5rem] w-full flex-1 items-center justify-center rounded-2xl bg-white px-6 py-4 text-xs sm:text-sm font-black uppercase tracking-[0.16em] text-black transition-all hover:scale-[1.01] active:scale-[0.98]"
             >
               Main Menu
             </button>

@@ -87,7 +87,20 @@ export default function MultiplayerSetup({ onGameCreated, onCancel, initialName 
       onGameCreated(result.code, result.playerId as PlayerId, name, result.playerToken);
     } catch (err: unknown) {
       console.error("Create game error:", err);
-      setError(err instanceof Error ? err.message : "Failed to create multiplayer game.");
+      let rawMsg = "";
+      if (err && typeof err === "object" && "data" in err && typeof (err as { data: unknown }).data === "string") {
+        rawMsg = (err as { data: string }).data;
+      } else if (err instanceof Error) {
+        rawMsg = err.message;
+      } else {
+        rawMsg = String(err);
+      }
+      const cleanMsg = rawMsg
+        .replace(/^\[CONVEX[^\]]*\]\s*/i, "")
+        .replace(/^Uncaught ConvexError:\s*/i, "")
+        .replace(/Server Error Called by client/i, "Unable to create game room. Please try again.")
+        .trim();
+      setError(cleanMsg || "Failed to create multiplayer game.");
       setIsLoading(false);
     }
   };
@@ -206,7 +219,7 @@ export default function MultiplayerSetup({ onGameCreated, onCancel, initialName 
         <button
           type="button"
           onClick={onCancel}
-          className="h-13 rounded-xl bg-white/5 px-5 text-xs font-semibold uppercase tracking-[0.2em] text-white/60 hover:bg-white/10"
+          className="flex h-12 min-h-[3rem] items-center justify-center rounded-xl bg-white/5 px-5 text-xs font-semibold uppercase tracking-[0.2em] text-white/60 hover:bg-white/10 active:scale-[0.98]"
         >
           Cancel
         </button>
@@ -215,7 +228,7 @@ export default function MultiplayerSetup({ onGameCreated, onCancel, initialName 
           type="button"
           disabled={isLoading}
           onClick={handleCreateGame}
-          className="font-display h-13 flex-1 rounded-xl bg-white text-xs font-black uppercase tracking-[0.18em] text-black transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50"
+          className="font-display flex h-12 min-h-[3rem] flex-1 items-center justify-center rounded-xl bg-white px-6 text-xs font-black uppercase tracking-[0.18em] text-black transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50"
         >
           {isLoading ? "Creating Room..." : "Create Game & Get Code"}
         </button>
