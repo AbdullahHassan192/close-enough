@@ -29,7 +29,6 @@ import { getStoredGlobalPlayerName, getStoredPlayerSession } from "@/lib/multipl
 import type {
   BalanceTarget,
   GameMode,
-  InitialTargetsMap,
   MultiplayerViewState,
   PlayerId,
   PourTarget,
@@ -53,12 +52,10 @@ const modeOptions: ModeOption[] = [
 ];
 
 interface GameSelectorAppProps {
-  initialTargets: InitialTargetsMap;
   initialGameCode?: string;
 }
 
 export default function GameSelectorApp({
-  initialTargets: _initialTargets,
   initialGameCode,
 }: GameSelectorAppProps) {
   const { isConfigured: isConvexConfigured } = useConvexStatus();

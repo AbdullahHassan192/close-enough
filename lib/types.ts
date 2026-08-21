@@ -1,4 +1,4 @@
-import type { Doc, Id } from "@/convex/_generated/dataModel";
+import type { Doc, Id } from "../convex/_generated/dataModel";
 
 export type GameMode =
   | "slider"
@@ -52,21 +52,6 @@ export interface PourTarget {
 export interface CenterTarget {
   targetX: number;
   targetY: number;
-}
-
-export type SliderTarget = number;
-export type AngleTarget = number;
-export type TimeTarget = number;
-export type SizeTarget = number;
-
-export interface InitialTargetsMap {
-  slider: SliderTarget;
-  pour: PourTarget;
-  center: CenterTarget;
-  angle: AngleTarget;
-  balance: BalanceTarget;
-  time: TimeTarget;
-  size: SizeTarget;
 }
 
 export interface RoundScoreRecord {

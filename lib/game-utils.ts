@@ -356,18 +356,6 @@ export function createSizeTargetMultiplier(): number {
   return (Math.floor(Math.random() * 221) + 130) / 100;
 }
 
-export function createBalancePivotTarget(): { mLeft: number; mRight: number; targetX: number } {
-  // Generate random left mass between 20 and 80 (excluding ~50 for interest)
-  let mLeft = Math.floor(Math.random() * 61) + 20;
-  while (Math.abs(mLeft - 50) < 10) {
-    mLeft = Math.floor(Math.random() * 61) + 20;
-  }
-  const mRight = 100 - mLeft;
-  // Fulcrum percentage from left: mLeft * x = mRight * (100 - x) => x = mRight / (mLeft + mRight) * 100
-  const targetX = (mRight / (mLeft + mRight)) * 100;
-  return { mLeft, mRight, targetX };
-}
-
 export function createBalanceWeightTarget(): BalanceTarget {
   const dLeft = 80; // fixed left distance
   let mLeft = Math.floor(Math.random() * 50) + 30;
