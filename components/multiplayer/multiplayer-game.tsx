@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 
@@ -79,6 +79,14 @@ function MultiplayerGameSession({
   const selectedModes = game.selectedModes || [];
   const turnsPerMode = game.turnsPerMode || 3;
 
+  // Captured once at mount: players who already finished see the leaderboard
+  // instead of re-entering the game. Live score updates must not flip this.
+  const [wasCompleteAtMount] = useState<boolean>(
+    () =>
+      (player.scores?.length || 0) >= selectedModes.length * turnsPerMode ||
+      player.status === "completed"
+  );
+
   const currentModeKey = (selectedModes[currentModeIndex] || "slider") as GameMode;
   const modeTargets = targetsMap[currentModeKey] || [];
   const currentTarget = modeTargets[currentTurnIndex];
@@ -116,7 +124,7 @@ function MultiplayerGameSession({
     }
   }, [currentTurnIndex, turnsPerMode, currentModeIndex, selectedModes.length]);
 
-  if (phase === "leaderboard") {
+  if (wasCompleteAtMount || phase === "leaderboard") {
     return (
       <MultiplayerLeaderboard
         game={game}
@@ -275,7 +283,6 @@ export default function MultiplayerGame({
 }: MultiplayerGameProps) {
   const gameQueryData = useQuery(api.games.getGame, { code });
   const gameTargets = useQuery(api.games.getGameTargets, { code });
-  const isCompletedOnEntryRef = useRef<boolean | null>(null);
 
   const game = gameQueryData?.game;
   const players = gameQueryData?.players || [];
@@ -341,23 +348,6 @@ export default function MultiplayerGame({
   const selectedModes = game.selectedModes || [];
   const turnsPerMode = game.turnsPerMode || 3;
   const scoresCount = player.scores?.length || 0;
-  const totalExpected = selectedModes.length * turnsPerMode;
-
-  if (isCompletedOnEntryRef.current === null) {
-    isCompletedOnEntryRef.current = scoresCount >= totalExpected || player.status === "completed";
-  }
-
-  if (isCompletedOnEntryRef.current) {
-    return (
-      <MultiplayerLeaderboard
-        game={game}
-        players={players}
-        currentPlayerId={playerId}
-        onPlayAgain={onExit}
-        onPlayAgainInRoom={onPlayAgainInRoom}
-      />
-    );
-  }
 
   const initialModeIndex = Math.min(Math.floor(scoresCount / turnsPerMode), selectedModes.length - 1);
   const initialTurnIndex = Math.min(scoresCount % turnsPerMode, turnsPerMode - 1);
