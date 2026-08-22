@@ -132,7 +132,7 @@ export default function TimeMode({
       <div className="space-y-5">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/50">Hold, Then Release</p>
 
-        <div className="relative">
+        <div className={`hold-glow relative rounded-[1.8rem] ${isHolding ? "is-active" : ""}`}>
           {isGuessing ? (
             <button
               type="button"

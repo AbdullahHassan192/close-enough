@@ -28,7 +28,11 @@ export default function PourMode({
 }: PourModeProps) {
   const [mode, setMode] = useState<string>(GUESSING);
   const [targetConfig, setTargetConfig] = useState<PourTarget>(initialTarget);
-  const [renderState, setRenderState] = useState<{ vol: number; wave: number }>({ vol: 0, wave: 0 });
+  const [renderState, setRenderState] = useState<{ vol: number; amp: number; time: number }>({
+    vol: 0,
+    amp: 0,
+    time: 0,
+  });
   const [revealedVol, setRevealedVol] = useState<number | null>(null);
   const [score, setScore] = useState<number | null>(null);
   const [flashKey, setFlashKey] = useState<number>(0);
@@ -37,7 +41,8 @@ export default function PourMode({
   const frameRef = useRef<number | null>(null);
   const lastTsRef = useRef<number>(0);
   const volRef = useRef<number>(0);
-  const wavePhaseRef = useRef<number>(0);
+  const ampRef = useRef<number>(0);
+  const timeRef = useRef<number>(0);
   const frameCountRef = useRef<number>(0);
   const isPouringRef = useRef<boolean>(false);
 
@@ -73,6 +78,12 @@ export default function PourMode({
     if (!isGuessing || !isPouringRef.current) return;
     stopPouring();
 
+    // Let the surface settle smoothly instead of freezing mid-wave
+    if (ampRef.current > 0.03) {
+      lastTsRef.current = 0;
+      frameRef.current = requestAnimationFrame(settleTick);
+    }
+
     const finalVol = Math.round(volRef.current);
     const finalScore = scoreFromPourDifference(targetVolume, finalVol, capacity);
 
@@ -81,6 +92,27 @@ export default function PourMode({
     setMode(REVEALED);
     setFlashKey((current) => current + 1);
     onRoundComplete?.({ score: finalScore, guessDisplay: `${finalVol} mL`, targetDisplay: `${targetVolume} mL` });
+  };
+
+  const advanceMotion = (deltaSeconds: number, targetAmp: number) => {
+    timeRef.current += deltaSeconds;
+    ampRef.current += (targetAmp - ampRef.current) * Math.min(1, deltaSeconds * 7);
+  };
+
+  const settleTick = (timestamp: number) => {
+    if (!lastTsRef.current) lastTsRef.current = timestamp;
+    const deltaSeconds = (timestamp - lastTsRef.current) / 1000;
+    lastTsRef.current = timestamp;
+
+    advanceMotion(deltaSeconds, 0);
+    setRenderState({ vol: volRef.current, amp: ampRef.current, time: timeRef.current });
+
+    if (ampRef.current > 0.03) {
+      frameRef.current = requestAnimationFrame(settleTick);
+    } else {
+      ampRef.current = 0;
+      frameRef.current = null;
+    }
   };
 
   const tickPour = (timestamp: number) => {
@@ -92,12 +124,12 @@ export default function PourMode({
     const pourSpeed = capacity / 3.6;
 
     volRef.current = Math.min(capacity, volRef.current + pourSpeed * deltaSeconds);
-    wavePhaseRef.current = (wavePhaseRef.current + deltaSeconds * 12) % (Math.PI * 2);
+    advanceMotion(deltaSeconds, isPouringRef.current ? 1 : 0);
 
-    // Throttle React renders to every 3rd frame (~20fps) instead of 60fps
+    // Throttle React renders to every 2nd frame (~30fps)
     frameCountRef.current++;
-    if (frameCountRef.current % 3 === 0) {
-      setRenderState({ vol: volRef.current, wave: wavePhaseRef.current });
+    if (frameCountRef.current % 2 === 0) {
+      setRenderState({ vol: volRef.current, amp: ampRef.current, time: timeRef.current });
     }
 
     if (volRef.current < capacity && isPouringRef.current) {
@@ -126,13 +158,14 @@ export default function PourMode({
   const resetRound = () => {
     stopPouring();
     setTargetConfig(createPourTarget());
-    setRenderState({ vol: 0, wave: 0 });
+    setRenderState({ vol: 0, amp: 0, time: 0 });
     setRevealedVol(null);
     setScore(null);
     setMode(GUESSING);
     lastTsRef.current = 0;
     volRef.current = 0;
-    wavePhaseRef.current = 0;
+    ampRef.current = 0;
+    timeRef.current = 0;
     frameCountRef.current = 0;
   };
 
@@ -193,18 +226,33 @@ export default function PourMode({
   }
 
   // Wave path for organic liquid surface (spans full canvas width so clipPath fills entire vessel base)
-  const waveAmplitude = isPouring ? 3.5 : 0;
-  const w1 = Math.sin(renderState.wave) * waveAmplitude;
-  const w2 = Math.cos(renderState.wave * 1.3) * waveAmplitude;
+  // Amplitude eases in/out via ampRef so the surface never snaps between still and wavy
+  const amp = renderState.amp * 3.5;
+  const t = renderState.time;
 
-  const surfaceWavePath = `
-    M -20 ${liquidY}
-    Q 65 ${liquidY + w1}, 130 ${liquidY}
-    T 280 ${liquidY + w2}
-    L 280 ${botY + 30}
-    L -20 ${botY + 30}
-    Z
-  `;
+  const buildSurfacePath = (surfaceAmp: number) => {
+    const segments = 10;
+    const points: [number, number][] = [];
+    for (let i = 0; i <= segments; i++) {
+      const x = -20 + (300 / segments) * i;
+      const y =
+        liquidY +
+        Math.sin(t * 6.5 + x * 0.045) * surfaceAmp +
+        Math.sin(t * 4.1 + x * 0.085 + 1.7) * surfaceAmp * 0.45;
+      points.push([x, y]);
+    }
+    let d = `M ${points[0][0]} ${points[0][1]}`;
+    for (let i = 1; i < points.length; i++) {
+      const [px, py] = points[i - 1];
+      const [qx, qy] = points[i];
+      d += ` Q ${px} ${py} ${(px + qx) / 2} ${(py + qy) / 2}`;
+    }
+    const last = points[points.length - 1];
+    d += ` L ${last[0]} ${last[1]} L 280 ${botY + 30} L -20 ${botY + 30} Z`;
+    return d;
+  };
+
+  const surfaceWavePath = buildSurfacePath(amp);
 
   // Measurement Ticks Generation (Revealed)
   const numTicks = 5;
@@ -296,12 +344,41 @@ export default function PourMode({
             <rect x="110" y="10" width="20" height="15" rx="3" fill="#94a3b8" />
             <rect x="115" y="25" width="10" height="10" rx="2" fill="#64748b" />
 
-            {/* Animated Pouring Liquid Stream */}
-            {isPouring && fillFraction < 1 ? (
+            {/* Animated Pouring Liquid Stream (kept mounted during guessing so it can fade out) */}
+            {isGuessing && fillFraction < 1 ? (
               <g>
-                <rect x="117" y="35" width="6" height={liquidY - 35} fill="url(#streamGrad)" />
-                {/* Ripple splash effect on liquid surface */}
-                <circle cx="120" cy={liquidY} r="9" fill="none" stroke="#7dd3fc" strokeWidth="2" className="animate-ping opacity-75" />
+                {(() => {
+                  const sway = Math.sin(t * 9) * 1.2;
+                  const topW = 3.4;
+                  const botW = 2.1;
+                  const cxTop = 120;
+                  const cxBot = 120 + sway;
+                  return (
+                    <path
+                      d={`M ${cxTop - topW} 35 L ${cxTop + topW} 35 L ${cxBot + botW} ${liquidY - 1} L ${cxBot - botW} ${liquidY - 1} Z`}
+                      fill="url(#streamGrad)"
+                      opacity={isPouring ? 1 : 0}
+                      style={{ transition: "opacity 150ms ease-out" }}
+                    />
+                  );
+                })()}
+                {/* Ripple rings expanding from the impact point */}
+                {[0, 1].map((k) => {
+                  const rippleP = (t * 1.5 + k * 0.5) % 1;
+                  const sway = Math.sin(t * 9) * 1.2;
+                  return (
+                    <circle
+                      key={k}
+                      cx={120 + sway * 0.6}
+                      cy={liquidY}
+                      r={4 + rippleP * 13}
+                      fill="none"
+                      stroke="#7dd3fc"
+                      strokeWidth={0.5 + 2 * (1 - rippleP)}
+                      opacity={(isPouring ? 1 : 0) * (1 - rippleP) * 0.55}
+                    />
+                  );
+                })}
               </g>
             ) : null}
 
@@ -336,14 +413,25 @@ export default function PourMode({
                     strokeOpacity={isGuessing ? "0.8" : "1"}
                   />
 
-                  {/* Animated Rising Bubbles */}
-                  {isPouring ? (
-                    <g>
-                      <circle cx="105" cy={liquidY + 25} r="2.5" fill="#e0f2fe" opacity="0.6" className="animate-bounce" />
-                      <circle cx="135" cy={liquidY + 45} r="3" fill="#e0f2fe" opacity="0.7" className="animate-pulse" />
-                      <circle cx="118" cy={liquidY + 15} r="2" fill="#e0f2fe" opacity="0.8" />
-                    </g>
-                  ) : null}
+                  {/* Rising Bubbles (procedural rise cycles, no stepped CSS keyframes) */}
+                  {isPouring
+                    ? [
+                        { x: 105, r: 2.4, speed: 0.55, offset: 0.0, wobble: 3 },
+                        { x: 135, r: 3, speed: 0.42, offset: 0.37, wobble: 4 },
+                        { x: 118, r: 2, speed: 0.68, offset: 0.71, wobble: 2.5 },
+                        { x: 148, r: 1.7, speed: 0.5, offset: 0.52, wobble: 3.5 },
+                      ].map((b) => {
+                        const p = (t * b.speed + b.offset) % 1;
+                        const startY = botY - 12;
+                        const endY = liquidY + 4;
+                        const y = startY + (endY - startY) * p;
+                        const opacity = Math.min(p / 0.12, (1 - p) / 0.18, 1) * 0.75;
+                        const cx = b.x + Math.sin(t * 2.2 + b.offset * 10) * b.wobble;
+                        return (
+                          <circle key={b.offset} cx={cx} cy={y} r={b.r * (0.8 + 0.35 * p)} fill="#e0f2fe" opacity={opacity} />
+                        );
+                      })
+                    : null}
                 </g>
               ) : null}
             </g>
