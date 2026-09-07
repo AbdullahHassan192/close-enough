@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint app components lib convex",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/multiplayer-session.test.mjs",
+    "test": "node --experimental-strip-types --no-warnings --test tests/game-utils.test.mjs tests/multiplayer-session-storage.test.mjs tests/multiplayer-session.test.mjs",
+    "test:unit": "node --experimental-strip-types --no-warnings --test tests/game-utils.test.mjs tests/multiplayer-session-storage.test.mjs",
+    "test:integration": "node --no-warnings --test tests/multiplayer-session.test.mjs",
     "test:e2e": "node tests/browser-multiplayer.e2e.mjs"
   },
   "dependencies": {

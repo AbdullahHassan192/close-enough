@@ -1,179 +1,234 @@
+import test, { describe, it } from "node:test";
+import assert from "node:assert/strict";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api.js";
 
-const CONVEX_URL = process.env.NEXT_PUBLIC_CONVEX_URL || "https://colorful-whale-125.eu-west-1.convex.cloud";
+const CONVEX_URL =
+  process.env.CONVEX_URL ||
+  process.env.NEXT_PUBLIC_CONVEX_URL ||
+  "https://colorful-whale-125.eu-west-1.convex.cloud";
+
 const client = new ConvexHttpClient(CONVEX_URL);
 
-async function runTests() {
-  console.log("🚀 Starting Multiplayer Automated Verification Suite...\n");
-  console.log(`Target Convex Backend: ${CONVEX_URL}\n`);
+describe("multiplayer backend: room lifecycle and player sessions", () => {
+  let roomCode = "";
+  let hostPlayerId = "";
+  let hostToken = "";
+  let alexPlayerId = "";
+  let alexToken = "";
+  let imposterPlayerId = "";
+  let imposterToken = "";
 
-  let passed = 0;
-  let failed = 0;
+  it("creates a game room with 6-character code and private host token", async () => {
+    const hostResult = await client.mutation(api.games.createGame, {
+      hostName: "HostUser",
+      selectedModes: ["slider", "pour"],
+      turnsPerMode: 1,
+    });
 
-  function assert(condition, message) {
-    if (condition) {
-      console.log(`  ✅ PASS: ${message}`);
-      passed++;
-    } else {
-      console.error(`  ❌ FAIL: ${message}`);
-      failed++;
-    }
-  }
+    assert.ok(hostResult.code, "Game code must be returned");
+    assert.equal(hostResult.code.length, 6, "Game code must be exactly 6 characters");
+    assert.ok(hostResult.playerToken.startsWith("tok_"), "Host token must start with tok_");
+    assert.ok(hostResult.playerId, "Host playerId must be returned");
 
-  // --- Test 1: Create Game ---
-  console.log("Test 1: Host creates a game room");
-  const hostResult = await client.mutation(api.games.createGame, {
-    hostName: "HostUser",
-    selectedModes: ["slider", "pour"],
-    turnsPerMode: 2,
+    roomCode = hostResult.code;
+    hostPlayerId = hostResult.playerId;
+    hostToken = hostResult.playerToken;
   });
 
-  const roomCode = hostResult.code;
-  const hostPlayerId = hostResult.playerId;
-  const hostToken = hostResult.playerToken;
+  it("truncates names longer than 10 characters", async () => {
+    const longNameResult = await client.mutation(api.games.joinGame, {
+      code: roomCode,
+      playerName: "ExtraLongPlayerName",
+    });
 
-  assert(Boolean(roomCode && roomCode.length === 6), `Game created with 6-char code: ${roomCode}`);
-  assert(Boolean(hostToken && hostToken.startsWith("tok_")), `Host received private session token: ${hostToken}`);
-
-  // --- Test 2: Player 2 ("Alex") joins room ---
-  console.log("\nTest 2: Player 2 ('Alex') joins room");
-  const alexResult = await client.mutation(api.games.joinGame, {
-    code: roomCode,
-    playerName: "Alex",
+    assert.equal(longNameResult.success, true);
+    assert.equal(longNameResult.playerName.length <= 10, true);
+    assert.equal(longNameResult.playerName, "ExtraLongP");
   });
 
-  const alexPlayerId = alexResult.playerId;
-  const alexToken = alexResult.playerToken;
-
-  assert(alexResult.playerName === "Alex", `Alex successfully joined room ${roomCode}`);
-  assert(alexResult.isReconnected === false, `Alex is a new player (isReconnected === false)`);
-  assert(Boolean(alexToken && alexToken !== hostToken), `Alex has a unique session token: ${alexToken}`);
-
-  // --- Test 3: Duplicate Name Attempt by Imposter in Incognito ---
-  console.log("\nTest 3: Imposter in another window tries to join as 'Alex'");
-  let duplicateRejected = false;
-  let suggestedName = "";
-
-  try {
-    const imposterJoinResult = await client.mutation(api.games.joinGame, {
+  it("allows a second player to join with unique session credentials", async () => {
+    const alexResult = await client.mutation(api.games.joinGame, {
       code: roomCode,
       playerName: "Alex",
     });
-    if (imposterJoinResult && imposterJoinResult.success === false && imposterJoinResult.error === "NAME_TAKEN") {
-      duplicateRejected = true;
-      suggestedName = imposterJoinResult.suggestedName || "";
-    }
-  } catch (err) {
-    duplicateRejected = true;
-    const msg = (err && err.data) ? String(err.data) : (err.message || "");
-    if (msg.includes("NAME_TAKEN:")) {
-      const match = msg.match(/Suggested:\s*"([^"]+)"/i);
-      if (match && match[1]) {
-        suggestedName = match[1].trim();
-      }
-    }
-  }
 
-  assert(duplicateRejected, "Duplicate name join was properly blocked");
-  assert(suggestedName === "Alex 2", `Backend computed suggestion: "${suggestedName}"`);
+    assert.equal(alexResult.success, true);
+    assert.equal(alexResult.playerName, "Alex");
+    assert.equal(alexResult.isReconnected, false);
+    assert.ok(alexResult.playerToken.startsWith("tok_"));
+    assert.notEqual(alexResult.playerToken, hostToken);
+    assert.notEqual(alexResult.playerId, hostPlayerId);
 
-  // --- Test 4: Imposter Joins with Suggested Name ("Alex 2") ---
-  console.log("\nTest 4: Imposter accepts suggested nickname ('Alex 2')");
-  const imposterResult = await client.mutation(api.games.joinGame, {
-    code: roomCode,
-    playerName: suggestedName || "Alex 2",
+    alexPlayerId = alexResult.playerId;
+    alexToken = alexResult.playerToken;
   });
 
-  assert(imposterResult.playerName === "Alex 2", `Joined with suggested nickname: ${imposterResult.playerName}`);
-  assert(imposterResult.playerId !== alexPlayerId, `Imposter has their own separate playerId`);
-  assert(imposterResult.playerToken !== alexToken, `Imposter has their own separate playerToken`);
+  it("blocks duplicate player name and suggests available nickname", async () => {
+    let rejected = false;
+    let suggested = "";
 
-  // --- Test 5: Anti-Hijacking Security Check ---
-  console.log("\nTest 5: Anti-Hijacking Check: Imposter attempts to submit a score for Alex");
-  let hijackBlocked = false;
-  try {
-    await client.mutation(api.games.submitTurnScore, {
-      playerId: alexPlayerId, // Alex's player ID
-      playerToken: imposterResult.playerToken, // Imposter's wrong token
+    try {
+      const imposterResult = await client.mutation(api.games.joinGame, {
+        code: roomCode,
+        playerName: "Alex",
+      });
+      if (imposterResult && imposterResult.success === false && imposterResult.error === "NAME_TAKEN") {
+        rejected = true;
+        suggested = imposterResult.suggestedName || "";
+      }
+    } catch (err) {
+      rejected = true;
+      const msg = err && err.data ? String(err.data) : err.message || "";
+      const match = msg.match(/Suggested:\s*"([^"]+)"/i);
+      if (match && match[1]) suggested = match[1].trim();
+    }
+
+    assert.equal(rejected, true, "Duplicate name join must be rejected");
+    assert.equal(suggested, "Alex 2");
+  });
+
+  it("allows joining with the suggested nickname", async () => {
+    const imposterResult = await client.mutation(api.games.joinGame, {
+      code: roomCode,
+      playerName: "Alex 2",
+    });
+
+    assert.equal(imposterResult.success, true);
+    assert.equal(imposterResult.playerName, "Alex 2");
+    assert.notEqual(imposterResult.playerId, alexPlayerId);
+    assert.notEqual(imposterResult.playerToken, alexToken);
+
+    imposterPlayerId = imposterResult.playerId;
+    imposterToken = imposterResult.playerToken;
+  });
+
+  it("blocks score submission when session token does not match player ID", async () => {
+    let hijackBlocked = false;
+
+    try {
+      await client.mutation(api.games.submitTurnScore, {
+        playerId: alexPlayerId,
+        playerToken: imposterToken, // wrong token
+        mode: "slider",
+        turnIndex: 0,
+        score: 10,
+        guessDisplay: "10%",
+        targetDisplay: "90%",
+      });
+    } catch (err) {
+      hijackBlocked = true;
+      const msg = err && err.data ? String(err.data) : err.message || "";
+      assert.ok(
+        msg.includes("Unauthorized") || msg.includes("Invalid player session token"),
+        `Expected auth error, got: ${msg}`
+      );
+    }
+
+    assert.equal(hijackBlocked, true, "Score tampering with mismatched token must be rejected");
+  });
+
+  it("records legitimate turn score and updates player average", async () => {
+    const scoreResult = await client.mutation(api.games.submitTurnScore, {
+      playerId: alexPlayerId,
+      playerToken: alexToken,
       mode: "slider",
       turnIndex: 0,
-      score: 10,
-      guessDisplay: "10%",
-      targetDisplay: "90%",
+      score: 95,
+      guessDisplay: "50%",
+      targetDisplay: "52%",
     });
-  } catch (err) {
-    hijackBlocked = true;
-    const msg = (err && err.data) ? String(err.data) : (err.message || "");
-    assert(msg.includes("Unauthorized") || msg.includes("Invalid player session token"), `Score hijack blocked: ${msg.split("\n")[0]}`);
-  }
-  assert(hijackBlocked, "Score tampering with wrong token was blocked by server");
 
-  // --- Test 6: Legitimate Score Submission by Real Alex ---
-  console.log("\nTest 6: Real Alex submits their actual turn score with valid token");
-  const scoreResult = await client.mutation(api.games.submitTurnScore, {
-    playerId: alexPlayerId,
-    playerToken: alexToken, // Real token
-    mode: "slider",
-    turnIndex: 0,
-    score: 95,
-    guessDisplay: "50%",
-    targetDisplay: "52%",
+    assert.equal(scoreResult.success, true);
+    assert.equal(scoreResult.averageScore, 95);
+    assert.equal(scoreResult.isCompleted, false);
   });
 
-  assert(scoreResult.success === true, "Alex successfully submitted turn score");
-  assert(scoreResult.averageScore === 95, `Alex's average score recorded as 95`);
+  it("handles duplicate score submissions idempotently without inflating score", async () => {
+    // Submit same mode and turnIndex a second time
+    const resubmit = await client.mutation(api.games.submitTurnScore, {
+      playerId: alexPlayerId,
+      playerToken: alexToken,
+      mode: "slider",
+      turnIndex: 0,
+      score: 40, // Different score should be ignored
+      guessDisplay: "20%",
+      targetDisplay: "52%",
+    });
 
-  // --- Test 7: Reconnection Verification ---
-  console.log("\nTest 7: Alex refreshes browser / reconnects with token");
-  const reconnectResult = await client.mutation(api.games.joinGame, {
-    code: roomCode,
-    playerName: "Alex",
-    playerToken: alexToken,
+    assert.equal(resubmit.success, true);
+    assert.equal(resubmit.averageScore, 95, "Average score must remain 95, ignoring resubmission");
   });
 
-  assert(reconnectResult.isReconnected === true, "Recognized as returning original player");
-  assert(reconnectResult.playerId === alexPlayerId, "Retained same playerId");
+  it("reconnects an existing player with their valid session token", async () => {
+    const reconnectResult = await client.mutation(api.games.joinGame, {
+      code: roomCode,
+      playerName: "Alex",
+      playerToken: alexToken,
+    });
 
-  const sessionQuery = await client.query(api.games.getPlayerSession, {
-    code: roomCode,
-    playerToken: alexToken,
+    assert.equal(reconnectResult.success, true);
+    assert.equal(reconnectResult.isReconnected, true);
+    assert.equal(reconnectResult.playerId, alexPlayerId);
+
+    const sessionQuery = await client.query(api.games.getPlayerSession, {
+      code: roomCode,
+      playerToken: alexToken,
+    });
+
+    assert.notEqual(sessionQuery, null);
+    assert.equal(sessionQuery.playerName, "Alex");
+    assert.equal(sessionQuery.scoresCount, 1);
   });
-  assert(sessionQuery !== null, "getPlayerSession query successfully verified token");
-  assert(sessionQuery.scoresCount === 1, `Session state retained (1 score recorded)`);
 
-  // --- Test 8: Multiple Runs / Retries in Same Room ---
-  console.log("\nTest 8: Multiple Runs in Same Room: Alex starts a 2nd attempt with new name");
-  const secondAttempt = await client.mutation(api.games.joinGame, {
-    code: roomCode,
-    playerName: "Alex v2",
-    isNewAttempt: true,
+  it("completes the match when all expected mode turns are submitted", async () => {
+    // Room was created with 2 modes (slider, pour) and 1 turn per mode = 2 turns total
+    const finalTurnResult = await client.mutation(api.games.submitTurnScore, {
+      playerId: alexPlayerId,
+      playerToken: alexToken,
+      mode: "pour",
+      turnIndex: 0,
+      score: 85,
+      guessDisplay: "480ml",
+      targetDisplay: "500ml",
+    });
+
+    assert.equal(finalTurnResult.success, true);
+    assert.equal(finalTurnResult.isCompleted, true);
+    // (95 + 85) / 2 = 90
+    assert.equal(finalTurnResult.averageScore, 90);
+
+    const session = await client.query(api.games.getPlayerSession, {
+      code: roomCode,
+      playerToken: alexToken,
+    });
+    assert.equal(session.status, "completed");
   });
 
-  assert(secondAttempt.playerName === "Alex v2", "Alex started new run under 'Alex v2'");
-  assert(secondAttempt.playerId !== alexPlayerId, "New run has its own independent playerId");
+  it("starts a fresh attempt in the same room using isNewAttempt", async () => {
+    const secondAttempt = await client.mutation(api.games.joinGame, {
+      code: roomCode,
+      playerName: "Alex v2",
+      isNewAttempt: true,
+    });
 
-  // Check live room standings
-  const roomData = await client.query(api.games.getGame, { code: roomCode });
-  const allPlayerNames = roomData.players.map((p) => p.playerName);
-  assert(allPlayerNames.includes("Alex"), "Original 'Alex' run is preserved on leaderboard");
-  assert(allPlayerNames.includes("Alex v2"), "New 'Alex v2' run is also present on leaderboard");
-  assert(allPlayerNames.includes("Alex 2"), "Player 3 ('Alex 2') is also present on leaderboard");
+    assert.equal(secondAttempt.success, true);
+    assert.equal(secondAttempt.playerName, "Alex v2");
+    assert.notEqual(secondAttempt.playerId, alexPlayerId);
+  });
 
-  // Token sanitization check
-  const hasLeakedTokens = roomData.players.some((p) => "playerToken" in p && p.playerToken !== undefined);
-  assert(!hasLeakedTokens, "Public room subscription cleanly sanitizes out private playerTokens");
+  it("sanitizes playerTokens from the public getGame room query", async () => {
+    const roomData = await client.query(api.games.getGame, { code: roomCode });
+    assert.ok(roomData.players.length >= 3);
 
-  console.log(`\n========================================`);
-  console.log(`Verification Summary: ${passed} passed, ${failed} failed.`);
-  console.log(`========================================\n`);
+    const playerNames = roomData.players.map((p) => p.playerName);
+    assert.ok(playerNames.includes("Alex"));
+    assert.ok(playerNames.includes("Alex 2"));
+    assert.ok(playerNames.includes("Alex v2"));
 
-  if (failed > 0) {
-    process.exit(1);
-  }
-}
-
-runTests().catch((err) => {
-  console.error("Test execution failed:", err);
-  process.exit(1);
+    const hasLeakedTokens = roomData.players.some(
+      (p) => "playerToken" in p && p.playerToken !== undefined
+    );
+    assert.equal(hasLeakedTokens, false, "Private tokens must never leak in getGame query");
+  });
 });
