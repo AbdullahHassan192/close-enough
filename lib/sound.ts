@@ -10,6 +10,7 @@ const cues = {
   water:   [1.40, 0.50, 0.34, 0.9],
   chime:   [1.90, 0.45, 0.32, 1.2],
   sparkle: [2.35, 1.20, 0.23, 1],
+  button:  [3.55, 0.15, 0.20, 1],
 } as const;
 
 type Cue = keyof typeof cues;

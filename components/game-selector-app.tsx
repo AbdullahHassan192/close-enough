@@ -138,7 +138,7 @@ export default function GameSelectorApp({
         onClickCapture={(event) => {
           const button = (event.target as Element).closest("button");
           if (button && !button.matches(":disabled, [data-silent], [aria-disabled=true]")) {
-            playSound("click");
+            playSound("button");
           }
         }}
         onChangeCapture={(event) => {
