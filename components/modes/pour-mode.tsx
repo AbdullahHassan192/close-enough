@@ -1,5 +1,6 @@
 "use client";
 
+import { playSound } from "@/lib/sound";
 import { AnimatePresence, motion } from "framer-motion";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ScoreReveal from "@/components/score-reveal";
@@ -143,6 +144,7 @@ export default function PourMode({
     if (!isGuessing || isPouring) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
+    playSound("water");
     setIsPouring(true);
     lastTsRef.current = 0;
     frameRef.current = requestAnimationFrame(tickPour);

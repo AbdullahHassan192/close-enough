@@ -1,5 +1,6 @@
 "use client";
 
+import { playSound } from "@/lib/sound";
 import { AnimatePresence, motion } from "framer-motion";
 import React, { useMemo, useRef, useState } from "react";
 import ScoreReveal from "@/components/score-reveal";
@@ -69,6 +70,7 @@ export default function TimeMode({
 
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
+    playSound("tick", 0.9);
     holdStartRef.current = performance.now();
     setIsHolding(true);
   };

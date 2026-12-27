@@ -1,27 +1,15 @@
 "use client";
 
+import SoundToggle from "@/components/sound-toggle";
+import { validationMessage } from "@/lib/validation";
+import { playSound } from "@/lib/sound";
 import { motion } from "framer-motion";
-import React, { useEffect, useState } from "react";
+import React, { useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { getStoredGlobalPlayerName, savePlayerSession } from "@/lib/multiplayer-session";
-import type { GameMode, PlayerId } from "@/lib/types";
-
-interface ModeOption {
-  key: GameMode;
-  label: string;
-  defaultSelected: boolean;
-}
-
-const ALL_MODES: ModeOption[] = [
-  { key: "slider", label: "Slider Match", defaultSelected: true },
-  { key: "pour", label: "Volume Pour", defaultSelected: true },
-  { key: "angle", label: "Angle Match", defaultSelected: true },
-  { key: "size", label: "Size Match", defaultSelected: true },
-  { key: "time", label: "Time Guess", defaultSelected: true },
-  { key: "center", label: "Center Spot", defaultSelected: false },
-  { key: "balance", label: "Balance Match", defaultSelected: false },
-];
+import type { PlayerId } from "@/lib/types";
+import { defaultModes, modeKeys, modes } from "@/lib/modes";
 
 interface MultiplayerSetupProps {
   onGameCreated: (code: string, playerId: PlayerId, name: string, playerToken: string) => void;
@@ -33,11 +21,11 @@ export default function MultiplayerSetup({ onGameCreated, onCancel, initialName 
   const [hostName, setHostName] = useState<string>(
     () => initialName.slice(0, 10) || getStoredGlobalPlayerName()
   );
-  const [selectedModes, setSelectedModes] = useState<string[]>(() =>
-    ALL_MODES.filter((m) => m.defaultSelected).map((m) => m.key)
-  );
+  const [selectedModes, setSelectedModes] = useState<string[]>(defaultModes);
   const [turnsPerMode, setTurnsPerMode] = useState<number>(3);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const [nameError, setNameError] = useState("");
   const [error, setError] = useState<string>("");
 
   const createGameMutation = useMutation(api.games.createGame);
@@ -45,7 +33,8 @@ export default function MultiplayerSetup({ onGameCreated, onCancel, initialName 
   const toggleMode = (key: string) => {
     if (selectedModes.includes(key)) {
       if (selectedModes.length <= 1) {
-        setError("You must select at least 1 game mode.");
+        playSound("error");
+        setError(validationMessage("noModes"));
         return;
       }
       setError("");
@@ -60,11 +49,14 @@ export default function MultiplayerSetup({ onGameCreated, onCancel, initialName 
     e.preventDefault();
     const name = hostName.trim().slice(0, 10);
     if (!name) {
-      setError("Please enter a player name (max 10 chars).");
+      playSound("error");
+      setNameError(validationMessage("emptyName"));
+      nameRef.current?.focus();
       return;
     }
     if (selectedModes.length === 0) {
-      setError("Select at least one game mode.");
+      playSound("error");
+      setError(validationMessage("noModes"));
       return;
     }
 
@@ -108,7 +100,9 @@ export default function MultiplayerSetup({ onGameCreated, onCancel, initialName 
   const totalTurns = selectedModes.length * turnsPerMode;
 
   return (
-    <motion.div
+    <motion.form
+      noValidate
+      onSubmit={handleCreateGame}
       initial={{ opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.96 }}
@@ -125,60 +119,74 @@ export default function MultiplayerSetup({ onGameCreated, onCancel, initialName 
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={onCancel}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
-          >
-            ✕
-          </button>
+          <div className="flex items-center gap-2">
+            <SoundToggle />
+            <button
+              type="button"
+              onClick={onCancel}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
         {/* Player Name Input */}
         <div className="space-y-2">
-          <label className="block text-[0.68rem] font-semibold uppercase tracking-[0.25em] text-white/60">
+          <label htmlFor="host-name" className="block text-[0.68rem] font-semibold uppercase tracking-[0.25em] text-white/60">
             Your Name <span className="text-white/35">(Max 10 chars)</span>
           </label>
           <input
             type="text"
             maxLength={10}
+            id="host-name"
+            ref={nameRef}
+            aria-required="true"
+            aria-invalid={!!nameError}
+            aria-describedby={nameError ? "host-name-error" : undefined}
             value={hostName}
-            onChange={(e) => setHostName(e.target.value.slice(0, 10))}
+            onChange={(e) => {
+              setHostName(e.target.value.slice(0, 10));
+              setNameError("");
+              setError("");
+            }}
             placeholder="e.g. Alex"
             className="h-12 w-full rounded-xl bg-white/[0.06] px-4 font-mono text-sm uppercase tracking-wider text-white placeholder-white/25 outline-none ring-1 ring-white/14 focus:ring-2 focus:ring-white/40"
           />
+          {nameError && <p id="host-name-error" role="alert" className="text-xs text-rose-300">{nameError}</p>}
         </div>
 
         {/* Gamemodes Selection */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <label className="text-[0.68rem] font-semibold uppercase tracking-[0.25em] text-white/60">
-              Select Gamemodes ({selectedModes.length} Selected)
+              Games ({selectedModes.length} selected)
             </label>
             <span className="text-[0.64rem] font-medium text-white/40">
-              Total: {totalTurns} Turns ({turnsPerMode} per mode)
+              {totalTurns} {totalTurns === 1 ? "turn" : "turns"} total
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {ALL_MODES.map((mode) => {
-              const isSelected = selectedModes.includes(mode.key);
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
+            {modeKeys.map((key) => {
+              const isSelected = selectedModes.includes(key);
               return (
                 <button
-                  key={mode.key}
+                  key={key}
                   type="button"
-                  onClick={() => toggleMode(mode.key)}
-                  className={`flex h-11 items-center justify-between rounded-xl px-3.5 text-left transition-all ${
+                  aria-pressed={isSelected}
+                  onClick={() => toggleMode(key)}
+                  className={`flex h-11 items-center justify-between rounded-xl px-2 sm:px-3.5 text-left transition-all ${
                     isSelected
                       ? "bg-white/12 ring-1 ring-white/30 text-white"
                       : "bg-white/[0.03] text-white/45 ring-1 ring-white/6 hover:bg-white/[0.06] hover:text-white/70"
                   }`}
                 >
-                  <span className="text-[0.72rem] font-semibold uppercase tracking-[0.18em]">
-                    {mode.label}
+                  <span className="text-[0.68rem] font-semibold uppercase tracking-[0.07em] sm:tracking-[0.13em]">
+                    {modes[key].label}
                   </span>
                   <div
-                    className={`flex h-5 w-5 items-center justify-center rounded-md text-[0.65rem] font-bold ${
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[0.65rem] font-bold ${
                       isSelected ? "bg-white text-black" : "border border-white/20 text-transparent"
                     }`}
                   >
@@ -196,7 +204,7 @@ export default function MultiplayerSetup({ onGameCreated, onCancel, initialName 
             <span className="font-semibold uppercase tracking-[0.2em] text-white/60">
               Turns Per Mode
             </span>
-            <span className="font-mono font-bold text-white">{turnsPerMode} Guesses</span>
+            <span className="font-mono font-bold text-white">{turnsPerMode}</span>
           </div>
           <input
             type="range"
@@ -209,7 +217,7 @@ export default function MultiplayerSetup({ onGameCreated, onCancel, initialName 
         </div>
 
         {error ? (
-          <p className="rounded-lg bg-red-500/10 p-2.5 text-center text-xs font-medium text-red-400 ring-1 ring-red-500/20">
+          <p role="alert" className="rounded-lg bg-red-500/10 p-2.5 text-center text-xs font-medium text-red-400 ring-1 ring-red-500/20">
             {error}
           </p>
         ) : null}
@@ -225,14 +233,13 @@ export default function MultiplayerSetup({ onGameCreated, onCancel, initialName 
         </button>
 
         <button
-          type="button"
+          type="submit"
           disabled={isLoading}
-          onClick={handleCreateGame}
           className="font-display flex h-12 min-h-[3rem] flex-1 items-center justify-center rounded-xl bg-white px-6 text-xs font-black uppercase tracking-[0.18em] text-black transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50"
         >
           {isLoading ? "Creating Room..." : "Create Game & Get Code"}
         </button>
       </div>
-    </motion.div>
+    </motion.form>
   );
 }

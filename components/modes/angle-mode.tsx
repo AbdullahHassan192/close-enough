@@ -1,5 +1,6 @@
 "use client";
 
+import { playSound } from "@/lib/sound";
 import { AnimatePresence, motion } from "framer-motion";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ScoreReveal from "@/components/score-reveal";
@@ -92,6 +93,7 @@ export default function AngleMode({
     }
 
     event.currentTarget.setPointerCapture(event.pointerId);
+    playSound("tick");
     setIsDragging(true);
     setGuessAngle(angleFromPointer(event, dialRef.current));
   };

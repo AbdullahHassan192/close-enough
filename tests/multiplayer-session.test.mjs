@@ -1,5 +1,6 @@
 import test, { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api.js";
 
@@ -182,6 +183,8 @@ describe("multiplayer backend: room lifecycle and player sessions", () => {
   });
 
   it("completes the match when all expected mode turns are submitted", async () => {
+    // The previous two submissions exhaust the two-per-second burst on a local backend.
+    await delay(550);
     // Room was created with 2 modes (slider, pour) and 1 turn per mode = 2 turns total
     const finalTurnResult = await client.mutation(api.games.submitTurnScore, {
       playerId: alexPlayerId,
@@ -231,4 +234,20 @@ describe("multiplayer backend: room lifecycle and player sessions", () => {
     );
     assert.equal(hasLeakedTokens, false, "Private tokens must never leak in getGame query");
   });
+});
+
+test("multiplayer assigns each new game a shared target per turn", async () => {
+  const selectedModes = ["tunnel", "dots", "split", "unravel", "color", "drop", "mirror", "circle"];
+  const { code } = await client.mutation(api.games.createGame, {
+    hostName: "ModesTest",
+    selectedModes,
+    turnsPerMode: 3,
+  });
+  const { game } = await client.query(api.games.getGame, { code });
+  assert.deepEqual(game.selectedModes, selectedModes);
+  const targets = JSON.parse(await client.query(api.games.getGameTargets, { code }));
+  for (const mode of selectedModes) {
+    assert.equal(targets[mode].length, 3);
+    assert.ok(targets[mode].every((target) => target !== null && typeof target === "object"));
+  }
 });

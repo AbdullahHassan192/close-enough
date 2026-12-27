@@ -2,15 +2,7 @@ import { mutation, query, internalMutation } from "./_generated/server";
 import { internal, components } from "./_generated/api";
 import { v, ConvexError } from "convex/values";
 import { RateLimiter, MINUTE, SECOND } from "@convex-dev/rate-limiter";
-import {
-  createAngleTarget,
-  createBalanceWeightTarget,
-  createCenterTarget,
-  createPourTarget,
-  createSizeTargetMultiplier,
-  createSliderTarget,
-  createTimeTargetSeconds,
-} from "../lib/game-utils";
+import { defaultModes, isGameMode, modes as gameModes } from "../lib/modes";
 
 const INACTIVITY_TIMEOUT_MS = 2 * 60 * 1000; // 2 minutes
 const GAME_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours from creation
@@ -40,16 +32,6 @@ function generatePlayerToken(): string {
   return result;
 }
 
-function generateTargetForMode(modeKey: string): unknown {
-  if (modeKey === "pour") return createPourTarget();
-  if (modeKey === "center") return createCenterTarget();
-  if (modeKey === "angle") return createAngleTarget();
-  if (modeKey === "time") return createTimeTargetSeconds();
-  if (modeKey === "balance") return createBalanceWeightTarget();
-  if (modeKey === "size") return createSizeTargetMultiplier();
-  return createSliderTarget();
-}
-
 export const createGame = mutation({
   args: {
     hostName: v.string(),
@@ -67,10 +49,10 @@ export const createGame = mutation({
     const name = args.hostName.trim().slice(0, 10);
     if (!name) throw new ConvexError("Name is required (max 10 characters)");
 
-    const validModes = ["slider", "pour", "angle", "size", "time", "balance", "center"];
     const modes = args.selectedModes.length > 0
-      ? args.selectedModes.filter((m) => validModes.includes(m))
-      : ["slider", "pour", "angle", "size", "time"];
+      ? [...new Set(args.selectedModes.filter(isGameMode))]
+      : defaultModes;
+    if (!modes.length) throw new ConvexError("Select at least one valid game mode.");
 
     const turnsCount = args.turnsPerMode && args.turnsPerMode > 0 && args.turnsPerMode <= 10
       ? args.turnsPerMode
@@ -89,7 +71,7 @@ export const createGame = mutation({
     for (const mode of modes) {
       targetMap[mode] = [];
       for (let i = 0; i < turnsCount; i++) {
-        targetMap[mode].push(generateTargetForMode(mode));
+        targetMap[mode].push(gameModes[mode].createTarget());
       }
     }
 

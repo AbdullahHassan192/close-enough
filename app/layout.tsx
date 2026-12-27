@@ -18,7 +18,7 @@ const archivoBlack = Archivo_Black({
 
 export const metadata: Metadata = {
   title: "Close Enough",
-  description: "Fast-paced slider match game MVP",
+  description: "Test your eye, timing and intuition in quick estimation games. Play solo or compete with friends.",
 };
 
 import ConvexClientProvider from "@/components/convex-client-provider";

@@ -1,39 +1,16 @@
 "use client";
 
+import { playSound } from "@/lib/sound";
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 
-import AngleMode from "@/components/modes/angle-mode";
-import BalanceMode from "@/components/modes/balance-mode";
-import CenterMode from "@/components/modes/center-mode";
-import PourMode from "@/components/modes/pour-mode";
-import SizeMode from "@/components/modes/size-mode";
-import SliderMode from "@/components/modes/slider-mode";
-import TimeMode from "@/components/modes/time-mode";
-
+import SoundToggle from "@/components/sound-toggle";
+import GameBoard from "@/components/modes/game-board";
+import { modes } from "@/lib/modes";
 import MultiplayerLeaderboard from "./multiplayer-leaderboard";
-import type {
-  BalanceTarget,
-  GameDoc,
-  GameMode,
-  PlayerId,
-  PourTarget,
-  PublicPlayerDoc,
-  RoundScoreRecord,
-} from "@/lib/types";
-import type { DetailedCenterTarget } from "@/lib/game-utils";
-
-const MODE_LABELS: Record<string, string> = {
-  slider: "Slider Match",
-  pour: "Volume Pour",
-  center: "Center Spot",
-  balance: "Balance Match",
-  angle: "Angle Match",
-  time: "Time Guess",
-  size: "Size Match",
-};
+import type { GameMode, PlayerId, PublicPlayerDoc, RoundScoreRecord } from "@/lib/types";
 
 interface MultiplayerGameSessionProps {
   code: string;
@@ -120,6 +97,7 @@ function MultiplayerGameSession({
       setCurrentTurnIndex(0);
       setPhase("playing");
     } else {
+      playSound("sparkle");
       setPhase("leaderboard");
     }
   }, [currentTurnIndex, turnsPerMode, currentModeIndex, selectedModes.length]);
@@ -141,100 +119,22 @@ function MultiplayerGameSession({
     currentModeIndex === selectedModes.length - 1 && currentTurnIndex === turnsPerMode - 1;
   const nextRoundLabel = isLastTurnOfGame ? "See Full Standings" : "Next Round";
 
-  const renderActiveMode = () => {
-    if (currentTarget === undefined) return null;
-
-    if (currentModeKey === "pour") {
-      return (
-        <PourMode
-          initialTarget={currentTarget as PourTarget}
-          onRoundComplete={onRoundComplete}
-          onNextRound={isRoundResult ? advanceTurn : undefined}
-          nextRoundLabel={isRoundResult ? nextRoundLabel : undefined}
-        />
-      );
-    }
-
-    if (currentModeKey === "center") {
-      return (
-        <CenterMode
-          initialTarget={currentTarget as DetailedCenterTarget}
-          onRoundComplete={onRoundComplete}
-          onNextRound={isRoundResult ? advanceTurn : undefined}
-          nextRoundLabel={isRoundResult ? nextRoundLabel : undefined}
-        />
-      );
-    }
-
-    if (currentModeKey === "angle") {
-      return (
-        <AngleMode
-          initialTarget={currentTarget as number}
-          onRoundComplete={onRoundComplete}
-          onNextRound={isRoundResult ? advanceTurn : undefined}
-          nextRoundLabel={isRoundResult ? nextRoundLabel : undefined}
-        />
-      );
-    }
-
-    if (currentModeKey === "time") {
-      return (
-        <TimeMode
-          initialTarget={currentTarget as number}
-          onRoundComplete={onRoundComplete}
-          onNextRound={isRoundResult ? advanceTurn : undefined}
-          nextRoundLabel={isRoundResult ? nextRoundLabel : undefined}
-        />
-      );
-    }
-
-    if (currentModeKey === "balance") {
-      return (
-        <BalanceMode
-          initialTarget={currentTarget as BalanceTarget}
-          onRoundComplete={onRoundComplete}
-          onNextRound={isRoundResult ? advanceTurn : undefined}
-          nextRoundLabel={isRoundResult ? nextRoundLabel : undefined}
-        />
-      );
-    }
-
-    if (currentModeKey === "size") {
-      return (
-        <SizeMode
-          initialTarget={currentTarget as number}
-          onRoundComplete={onRoundComplete}
-          onNextRound={isRoundResult ? advanceTurn : undefined}
-          nextRoundLabel={isRoundResult ? nextRoundLabel : undefined}
-        />
-      );
-    }
-
-    return (
-      <SliderMode
-        initialTarget={currentTarget as number}
-        onRoundComplete={onRoundComplete}
-        onNextRound={isRoundResult ? advanceTurn : undefined}
-        nextRoundLabel={isRoundResult ? nextRoundLabel : undefined}
-      />
-    );
-  };
-
   return (
     <div className="flex h-full flex-col gap-3">
       {/* Header Info Bar */}
       <div className="flex items-center justify-between px-1">
         <div>
           <span className="text-[0.58rem] font-semibold uppercase tracking-[0.3em] text-white/35">
-            Mode {currentModeIndex + 1} of {selectedModes.length}: {MODE_LABELS[currentModeKey]}
+            Mode {currentModeIndex + 1} of {selectedModes.length}: {modes[currentModeKey].label}
           </span>
           <p className="font-display text-sm uppercase tracking-wider text-white">
             Turn {currentTurnIndex + 1} of {turnsPerMode}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="rounded-full bg-white/8 px-3 py-1 font-mono text-[0.6rem] tracking-widest text-white/60 ring-1 ring-white/12">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <SoundToggle />
+          <span className="whitespace-nowrap rounded-full bg-white/8 px-3 py-1 font-mono text-[0.6rem] tracking-widest text-white/60 ring-1 ring-white/12">
             CODE: {code}
           </span>
           <button
@@ -258,7 +158,15 @@ function MultiplayerGameSession({
             transition={{ type: "spring", stiffness: 140, damping: 20 }}
             className="h-full"
           >
-            {renderActiveMode()}
+            {currentTarget !== undefined && (
+              <GameBoard
+                mode={currentModeKey}
+                initialTarget={currentTarget}
+                onRoundComplete={onRoundComplete}
+                onNextRound={isRoundResult ? advanceTurn : undefined}
+                nextRoundLabel={isRoundResult ? nextRoundLabel : undefined}
+              />
+            )}
           </motion.div>
         </AnimatePresence>
       </div>

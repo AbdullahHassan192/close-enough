@@ -1,5 +1,6 @@
 "use client";
 
+import { playSound } from "@/lib/sound";
 import { AnimatePresence, motion, animate, useMotionValue, useMotionValueEvent } from "framer-motion";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ResultFlash from "@/components/result-flash";
@@ -95,14 +96,14 @@ function FinalSummary({ results, consolidatedVisual, averageScore, onPlayAgain }
     <section className="relative flex h-full w-full overflow-hidden rounded-[2.1rem] bg-[#0a0a0a] ring-1 ring-white/10 shadow-[0_38px_95px_-45px_rgba(0,0,0,0.95)]">
       <ResultFlash flashKey={flashKey} tone={consolidatedVisual.tone} />
 
-      <div className="relative z-10 grid h-full w-full grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1">
+      <div className="relative z-10 grid h-full w-full grid-rows-[1fr_auto] overflow-y-auto lg:grid-cols-[1.1fr_1fr] lg:grid-rows-[1fr]">
         {/* Left: Score + Remark */}
-        <div className="flex flex-col justify-center border-b border-white/10 p-5 sm:p-7 lg:border-b-0 lg:border-r lg:p-9 xl:p-11">
+        <div className="flex flex-col justify-center border-b border-white/10 p-4 sm:p-7 lg:border-b-0 lg:border-r lg:p-9 xl:p-11">
           <motion.div
             initial={{ opacity: 0, y: 26 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: "spring", stiffness: 130, damping: 18, mass: 0.9 }}
-            className="space-y-5"
+            className="space-y-2 sm:space-y-5"
           >
             <p className="text-[0.68rem] font-semibold uppercase tracking-[0.3em] text-white/55">Game Complete</p>
 
@@ -122,7 +123,7 @@ function FinalSummary({ results, consolidatedVisual, averageScore, onPlayAgain }
         </div>
 
         {/* Right: Round Breakdown + Play Again */}
-        <div className="flex flex-col justify-center gap-6 p-5 sm:p-7 lg:p-9 xl:p-11">
+        <div className="flex flex-col justify-center gap-4 p-4 sm:gap-6 sm:p-7 lg:p-9 xl:p-11">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -140,7 +141,7 @@ function FinalSummary({ results, consolidatedVisual, averageScore, onPlayAgain }
                     initial={{ opacity: 0, x: -12 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ type: "spring", stiffness: 160, damping: 20, delay: 0.15 + index * 0.1 }}
-                    className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/8"
+                    className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-2 sm:gap-3 sm:px-4 sm:py-3 ring-1 ring-white/8"
                   >
                     <span className="text-[0.64rem] font-semibold uppercase tracking-[0.22em] text-white/45 w-16 shrink-0">
                       Round {index + 1}
@@ -152,7 +153,7 @@ function FinalSummary({ results, consolidatedVisual, averageScore, onPlayAgain }
                     <span className={`font-display text-lg font-black tracking-tight ${visual.scoreClass}`}>
                       {result.score}
                     </span>
-                    <span className="ml-auto text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-white/35">
+                    <span className="ml-auto text-right text-[0.62rem] font-semibold uppercase tracking-[0.1em] text-white/55">
                       {result.guessDisplay} : {result.targetDisplay}
                     </span>
                   </motion.div>
@@ -169,7 +170,7 @@ function FinalSummary({ results, consolidatedVisual, averageScore, onPlayAgain }
             transition={{ type: "spring", stiffness: 160, damping: 20, delay: 0.5 }}
             whileHover={{ y: -2 }}
             whileTap={{ scale: 0.985, y: 0 }}
-            className="font-display h-16 w-full rounded-2xl bg-white text-base font-black uppercase tracking-[0.14em] text-black sm:h-[4.5rem] sm:text-lg"
+            className="font-display h-14 w-full rounded-2xl bg-white text-base font-black uppercase tracking-[0.14em] text-black sm:h-[4.5rem] sm:text-lg"
           >
             Play Again
           </motion.button>
@@ -214,6 +215,7 @@ export default function RoundOrchestrator<T>({
   const advanceRound = useCallback(() => {
     const nextRound = currentRound + 1;
     if (nextRound >= TOTAL_ROUNDS) {
+      playSound("sparkle");
       setPhase("final-summary");
     } else {
       setCurrentRound(nextRound);

@@ -1,5 +1,6 @@
 "use client";
 
+import { playSound } from "@/lib/sound";
 import { AnimatePresence, motion } from "framer-motion";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ScoreReveal from "@/components/score-reveal";
@@ -98,6 +99,7 @@ export default function CenterMode({
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!isGuessing || !svgRef.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    playSound("pop");
     setIsDragging(true);
     setGuessPos(coordsFromPointer(event, svgRef.current, size));
   };

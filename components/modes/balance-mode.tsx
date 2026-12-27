@@ -1,5 +1,6 @@
 "use client";
 
+import { playSound } from "@/lib/sound";
 import { AnimatePresence, motion } from "framer-motion";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import ScoreReveal from "@/components/score-reveal";
@@ -86,6 +87,7 @@ export default function BalanceMode({
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!isGuessing || !armRef.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    playSound("click", 0.8);
     setIsDragging(true);
     setDRight(distFromPointer(event, armRef.current));
   };

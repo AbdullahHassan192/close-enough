@@ -1,7 +1,8 @@
 "use client";
 
+import SoundToggle from "@/components/sound-toggle";
 import { motion } from "framer-motion";
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import ResultFlash from "@/components/result-flash";
 import { getConsolidatedVisual } from "@/lib/game-utils";
 import type { PlayerId, PublicPlayerDoc } from "@/lib/types";
@@ -34,7 +35,7 @@ export default function MultiplayerLeaderboard({
 
   const currentPlayer = players.find((p) => p._id === currentPlayerId);
   const playerAverage = currentPlayer ? currentPlayer.averageScore : 0;
-  const consolidatedVisual = getConsolidatedVisual(playerAverage);
+  const consolidatedVisual = useMemo(() => getConsolidatedVisual(playerAverage), [playerAverage]);
 
   const copyLink = () => {
     const url =
@@ -72,6 +73,7 @@ export default function MultiplayerLeaderboard({
               <span className="rounded-full bg-white/10 px-3 py-1 text-[0.62rem] font-mono tracking-widest text-white/80">
                 ROOM: {game.code}
               </span>
+              <SoundToggle />
             </div>
 
             <div className="space-y-1">

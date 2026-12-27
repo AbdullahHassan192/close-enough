@@ -1,5 +1,8 @@
 "use client";
 
+import SoundToggle from "@/components/sound-toggle";
+import { validationMessage } from "@/lib/validation";
+import { playSound } from "@/lib/sound";
 import { motion } from "framer-motion";
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
@@ -79,7 +82,9 @@ export default function MultiplayerLobby({
     if (e) e.preventDefault();
     const nameToUse = (overrideName || playerName).trim().slice(0, 10);
     if (!nameToUse) {
-      setError("Please enter your name (max 10 chars).");
+      playSound("error");
+      setError(validationMessage("emptyName"));
+      e?.currentTarget.querySelector("input")?.focus();
       return;
     }
     setIsJoining(true);
@@ -217,13 +222,16 @@ export default function MultiplayerLobby({
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={onBackToHome}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
-          >
-            ✕
-          </button>
+          <div className="flex items-center gap-2">
+            <SoundToggle />
+            <button
+              type="button"
+              onClick={onBackToHome}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/5 text-white/60 hover:bg-white/10 hover:text-white"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
         {/* Share Section */}
@@ -251,14 +259,18 @@ export default function MultiplayerLobby({
 
         {/* Name Input if not joined yet */}
         {!hasJoined ? (
-          <form onSubmit={(e) => handleJoin(e)} className="space-y-3 rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
-            <label className="block text-[0.68rem] font-semibold uppercase tracking-[0.25em] text-white/60">
+          <form noValidate onSubmit={(e) => handleJoin(e)} className="space-y-3 rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
+            <label htmlFor="player-name" className="block text-[0.68rem] font-semibold uppercase tracking-[0.25em] text-white/60">
               Enter Your Name <span className="text-white/35">(Max 10 chars)</span>
             </label>
             <div className="flex gap-2">
               <input
                 type="text"
                 maxLength={10}
+                id="player-name"
+                aria-required="true"
+                aria-invalid={!!error}
+                aria-describedby={error ? "player-name-error" : undefined}
                 value={playerName}
                 onChange={(e) => {
                   setPlayerName(e.target.value.slice(0, 10));
@@ -266,7 +278,7 @@ export default function MultiplayerLobby({
                   setSuggestedName("");
                 }}
                 placeholder="e.g. Jordan"
-                className="h-12 flex-1 rounded-xl bg-white/[0.06] px-4 font-mono text-sm uppercase tracking-wider text-white placeholder-white/25 outline-none ring-1 ring-white/14 focus:ring-2 focus:ring-white/40"
+                className="h-12 min-w-0 flex-1 rounded-xl bg-white/[0.06] px-4 font-mono text-sm uppercase tracking-wider text-white placeholder-white/25 outline-none ring-1 ring-white/14 focus:ring-2 focus:ring-white/40"
               />
               <button
                 type="submit"
@@ -280,7 +292,7 @@ export default function MultiplayerLobby({
             {/* Collision warning + 1-click suggested nickname button */}
             {error ? (
               <div className="space-y-2 rounded-xl bg-red-500/10 p-3 ring-1 ring-red-500/25">
-                <p className="text-xs font-medium text-red-400">{error}</p>
+                <p id="player-name-error" role="alert" className="text-xs font-medium text-rose-300">{error}</p>
                 {suggestedName ? (
                   <button
                     type="button"

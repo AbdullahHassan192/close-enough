@@ -1,13 +1,7 @@
 import type { Doc, Id } from "../convex/_generated/dataModel";
 
-export type GameMode =
-  | "slider"
-  | "pour"
-  | "center"
-  | "balance"
-  | "angle"
-  | "time"
-  | "size";
+import type { GameMode } from "./modes";
+export type { GameMode };
 
 export type ResultTier =
   | "perfect"

@@ -1,14 +1,12 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import AngleMode from "@/components/modes/angle-mode";
-import BalanceMode from "@/components/modes/balance-mode";
-import CenterMode from "@/components/modes/center-mode";
-import PourMode from "@/components/modes/pour-mode";
-import SizeMode from "@/components/modes/size-mode";
-import SliderMode from "@/components/modes/slider-mode";
-import TimeMode from "@/components/modes/time-mode";
+import Image from "next/image";
+import React, { useCallback, useEffect, useState } from "react";
+import SoundToggle from "@/components/sound-toggle";
+import { playSound } from "@/lib/sound";
+import { validationMessage } from "@/lib/validation";
+import GameBoard from "@/components/modes/game-board";
 import RoundOrchestrator from "@/components/round-orchestrator";
 import { useConvexStatus } from "@/components/convex-client-provider";
 
@@ -16,40 +14,9 @@ import MultiplayerSetup from "@/components/multiplayer/multiplayer-setup";
 import MultiplayerLobby from "@/components/multiplayer/multiplayer-lobby";
 import MultiplayerGame from "@/components/multiplayer/multiplayer-game";
 
-import {
-  createAngleTarget,
-  createBalanceWeightTarget,
-  createCenterTarget,
-  createPourTarget,
-  createSizeTargetMultiplier,
-  createSliderTarget,
-  createTimeTargetSeconds,
-} from "@/lib/game-utils";
-import { getStoredGlobalPlayerName, getStoredPlayerSession } from "@/lib/multiplayer-session";
-import type {
-  BalanceTarget,
-  GameMode,
-  MultiplayerViewState,
-  PlayerId,
-  PourTarget,
-  RoundScoreRecord,
-} from "@/lib/types";
-import type { DetailedCenterTarget } from "@/lib/game-utils";
-
-interface ModeOption {
-  key: GameMode;
-  label: string;
-}
-
-const modeOptions: ModeOption[] = [
-  { key: "slider", label: "Slider Match" },
-  { key: "pour", label: "Volume Pour" },
-  { key: "center", label: "Center Spot" },
-  { key: "balance", label: "Balance Match" },
-  { key: "angle", label: "Angle Match" },
-  { key: "time", label: "Time Guess" },
-  { key: "size", label: "Size Match" },
-];
+import { modes, modeKeys } from "@/lib/modes";
+import { getStoredPlayerSession } from "@/lib/multiplayer-session";
+import type { GameMode, MultiplayerViewState, PlayerId, RoundScoreRecord } from "@/lib/types";
 
 interface GameSelectorAppProps {
   initialGameCode?: string;
@@ -85,103 +52,23 @@ export default function GameSelectorApp({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const activeModeLabel = useMemo(() => {
-    return modeOptions.find((option) => option.key === currentGameMode)?.label ?? "Slider Match";
-  }, [currentGameMode]);
-
-  const createModeTarget = useCallback((modeKey: GameMode) => {
-    if (modeKey === "pour") return createPourTarget();
-    if (modeKey === "center") return createCenterTarget();
-    if (modeKey === "angle") return createAngleTarget();
-    if (modeKey === "time") return createTimeTargetSeconds();
-    if (modeKey === "balance") return createBalanceWeightTarget();
-    if (modeKey === "size") return createSizeTargetMultiplier();
-    return createSliderTarget();
-  }, []);
-
   const renderMode = useCallback(
     (
       target: unknown,
       onRoundComplete: (result: RoundScoreRecord) => void,
       onNextRound: (() => void) | null,
       nextRoundLabel: string | null
-    ) => {
-      const mode = currentGameMode;
-      if (mode === "pour") {
-        return (
-          <PourMode
-            initialTarget={target as PourTarget}
-            onRoundComplete={onRoundComplete}
-            onNextRound={onNextRound ?? undefined}
-            nextRoundLabel={nextRoundLabel ?? undefined}
-          />
-        );
-      }
-      if (mode === "center") {
-        return (
-          <CenterMode
-            initialTarget={target as DetailedCenterTarget}
-            onRoundComplete={onRoundComplete}
-            onNextRound={onNextRound ?? undefined}
-            nextRoundLabel={nextRoundLabel ?? undefined}
-          />
-        );
-      }
-      if (mode === "angle") {
-        return (
-          <AngleMode
-            initialTarget={target as number}
-            onRoundComplete={onRoundComplete}
-            onNextRound={onNextRound ?? undefined}
-            nextRoundLabel={nextRoundLabel ?? undefined}
-          />
-        );
-      }
-      if (mode === "time") {
-        return (
-          <TimeMode
-            initialTarget={target as number}
-            onRoundComplete={onRoundComplete}
-            onNextRound={onNextRound ?? undefined}
-            nextRoundLabel={nextRoundLabel ?? undefined}
-          />
-        );
-      }
-      if (mode === "balance") {
-        return (
-          <BalanceMode
-            initialTarget={target as BalanceTarget}
-            onRoundComplete={onRoundComplete}
-            onNextRound={onNextRound ?? undefined}
-            nextRoundLabel={nextRoundLabel ?? undefined}
-          />
-        );
-      }
-      if (mode === "size") {
-        return (
-          <SizeMode
-            initialTarget={target as number}
-            onRoundComplete={onRoundComplete}
-            onNextRound={onNextRound ?? undefined}
-            nextRoundLabel={nextRoundLabel ?? undefined}
-          />
-        );
-      }
-      return (
-        <SliderMode
-          initialTarget={target as number}
-          onRoundComplete={onRoundComplete}
-          onNextRound={onNextRound ?? undefined}
-          nextRoundLabel={nextRoundLabel ?? undefined}
-        />
-      );
-    },
+    ) => (
+      <GameBoard
+        mode={currentGameMode}
+        initialTarget={target}
+        onRoundComplete={onRoundComplete}
+        onNextRound={onNextRound ?? undefined}
+        nextRoundLabel={nextRoundLabel ?? undefined}
+      />
+    ),
     [currentGameMode]
   );
-
-  const createTargetForCurrentMode = useCallback(() => {
-    return createModeTarget(currentGameMode);
-  }, [currentGameMode, createModeTarget]);
 
   const selectMode = (modeKey: GameMode) => {
     setCurrentGameMode(modeKey);
@@ -191,8 +78,14 @@ export default function GameSelectorApp({
   const handleJoinByCode = (e: React.FormEvent) => {
     e.preventDefault();
     const formatted = inputCode.trim().toUpperCase();
-    if (!formatted) {
-      setCodeError("Enter a code");
+    if (!/^[A-Z0-9]{6}$/.test(formatted)) {
+      playSound("error");
+      setCodeError(validationMessage(formatted ? "invalidCode" : "emptyCode"));
+      e.currentTarget.querySelector("input")?.focus();
+      return;
+    }
+    if (!isConvexConfigured) {
+      setCodeError("Run `npx convex dev` in your terminal to connect Convex first.");
       return;
     }
     setCodeError("");
@@ -240,7 +133,24 @@ export default function GameSelectorApp({
 
   return (
     <LayoutGroup>
-      <div className="relative flex h-full w-full flex-col">
+      <div
+        className="relative flex h-full w-full flex-col"
+        onClickCapture={(event) => {
+          const button = (event.target as Element).closest("button");
+          if (button && !button.matches(":disabled, [data-silent], [aria-disabled=true]")) {
+            playSound("click");
+          }
+        }}
+        onChangeCapture={(event) => {
+          const input = event.target;
+          if (input instanceof HTMLInputElement && input.type === "range") {
+            playSound("tick", 0.85 + 0.35 * (input.valueAsNumber - Number(input.min)) / (Number(input.max) - Number(input.min)));
+          }
+        }}
+      >
+        {viewState === "home" && (
+          <div className="absolute right-1 top-1 z-20"><SoundToggle /></div>
+        )}
         <AnimatePresence mode="wait" initial={false}>
           {viewState === "home" && (
             <motion.section
@@ -257,7 +167,7 @@ export default function GameSelectorApp({
                 transition={{ type: "spring", stiffness: 180, damping: 22 }}
                 className="mb-3 flex items-center justify-center"
               >
-                <img src="/logo.svg" alt="Close Enough Logo" className="h-12 w-12 rounded-xl shadow-lg ring-1 ring-white/20 sm:h-14 sm:w-14" />
+                <Image src="/logo.svg" width={56} height={56} alt="Close Enough Logo" className="h-12 w-12 rounded-xl shadow-lg ring-1 ring-white/20 sm:h-14 sm:w-14" />
               </motion.div>
 
               <motion.p layoutId="brand-title" className="font-display text-[clamp(2.5rem,11vw,6rem)] leading-[0.9] tracking-[-0.055em] text-white">
@@ -298,13 +208,17 @@ export default function GameSelectorApp({
                 </div>
 
                 {/* Join via Game Code Input */}
-                <form onSubmit={handleJoinByCode} className="w-full space-y-2 rounded-2xl bg-white/[0.04] p-3.5 ring-1 ring-white/10">
-                  <label className="block text-[0.62rem] font-semibold uppercase tracking-[0.25em] text-white/50 text-left">
+                <form noValidate onSubmit={handleJoinByCode} className="w-full space-y-2 rounded-2xl bg-white/[0.04] p-3.5 ring-1 ring-white/10">
+                  <label htmlFor="room-code" className="block text-[0.62rem] font-semibold uppercase tracking-[0.25em] text-white/50 text-left">
                     Have a Game Code?
                   </label>
                   <div className="flex gap-2">
                     <input
                       type="text"
+                      id="room-code"
+                      aria-required="true"
+                      aria-invalid={!!codeError}
+                      aria-describedby={codeError ? "room-code-error" : undefined}
                       maxLength={6}
                       value={inputCode}
                       onChange={(e) => {
@@ -312,24 +226,17 @@ export default function GameSelectorApp({
                         setCodeError("");
                       }}
                       placeholder="e.g. 7F3A9K"
-                      className="h-11 flex-1 rounded-xl bg-white/[0.06] px-4 font-mono text-xs uppercase tracking-widest text-white placeholder-white/25 outline-none ring-1 ring-white/14 focus:ring-2 focus:ring-white/40"
+                      className="h-11 min-w-0 flex-1 rounded-xl bg-white/[0.06] px-4 font-mono text-xs uppercase tracking-widest text-white placeholder-white/25 outline-none ring-1 ring-white/14 focus:ring-2 focus:ring-white/40"
                     />
                     <button
                       type="submit"
-                      onClick={(e) => {
-                        if (!isConvexConfigured) {
-                          e.preventDefault();
-                          setCodeError("Run `npx convex dev` in your terminal to connect Convex first.");
-                          return;
-                        }
-                      }}
                       className="font-display h-11 rounded-xl bg-white/14 px-5 text-xs font-bold uppercase tracking-wider text-white hover:bg-white/25 ring-1 ring-white/18"
                     >
                       Join
                     </button>
                   </div>
                   {codeError ? (
-                    <p className="text-left text-[0.68rem] text-red-400 font-medium leading-relaxed">
+                    <p id="room-code-error" role="alert" className="text-left text-[0.68rem] text-rose-300 font-medium leading-relaxed">
                       {codeError}
                     </p>
                   ) : null}
@@ -393,17 +300,18 @@ export default function GameSelectorApp({
             >
               <header className="relative z-30 flex items-center justify-between px-1 sm:px-2">
                 <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => setViewState("home")}>
-                  <img src="/logo.svg" alt="Logo" className="h-6 w-6 rounded-lg ring-1 ring-white/20 sm:h-7 sm:w-7" />
-                  <motion.p layoutId="brand-title" className="font-display text-[1.1rem] leading-none tracking-[-0.045em] text-white sm:text-[1.35rem]">
+                  <Image src="/logo.svg" width={28} height={28} alt="Logo" className="h-6 w-6 rounded-lg ring-1 ring-white/20 sm:h-7 sm:w-7" />
+                  <motion.p layoutId="brand-title" className="font-display hidden min-[490px]:block text-[1.1rem] leading-none tracking-[-0.045em] text-white sm:text-[1.35rem]">
                     CLOSE ENOUGH
                   </motion.p>
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <SoundToggle />
                   <button
                     type="button"
                     onClick={() => setViewState("home")}
-                    className="flex h-10 items-center gap-2 rounded-full bg-white/[0.08] px-3.5 ring-1 ring-white/14 text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-white/70 hover:text-white"
+                    className="flex h-10 items-center gap-2 rounded-full bg-white/[0.08] px-2.5 sm:px-3.5 ring-1 ring-white/14 text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-white/70 hover:text-white"
                   >
                     Menu
                   </button>
@@ -413,7 +321,8 @@ export default function GameSelectorApp({
                       type="button"
                       onClick={() => setIsMenuOpen((open) => !open)}
                       whileTap={{ scale: 0.98 }}
-                      className="flex h-10 items-center gap-3 rounded-full bg-white/[0.08] px-4 ring-1 ring-white/14"
+                      aria-expanded={isMenuOpen}
+                      className="flex h-10 items-center gap-2 rounded-full bg-white/[0.08] px-2.5 sm:px-4 ring-1 ring-white/14"
                     >
                       <span className="text-[0.64rem] font-semibold uppercase tracking-[0.24em] text-white/82">Switch Game</span>
                       <motion.svg
@@ -434,6 +343,8 @@ export default function GameSelectorApp({
                           <motion.button
                             type="button"
                             onClick={() => setIsMenuOpen(false)}
+                            aria-label="Close game picker"
+                            tabIndex={-1}
                             className="fixed inset-0 z-30 bg-transparent"
                           />
 
@@ -441,21 +352,22 @@ export default function GameSelectorApp({
                             initial={{ opacity: 0, y: -10, scale: 0.98 }}
                             animate={{ opacity: 1, y: 0, scale: 1 }}
                             exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                            className="absolute right-0 top-[calc(100%+0.6rem)] z-40 w-56 rounded-2xl bg-[#101010] p-1.5 ring-1 ring-white/14"
+                            className="absolute right-0 top-[calc(100%+0.6rem)] z-40 grid max-h-[calc(100svh-6rem)] w-[min(26rem,calc(100vw-1.75rem))] grid-cols-2 gap-1 overflow-y-auto overscroll-contain rounded-2xl bg-[#101010] p-2 shadow-2xl ring-1 ring-white/14"
                           >
-                            {modeOptions.map((option) => {
-                              const isActive = option.key === currentGameMode;
+                            {modeKeys.map((key) => {
+                              const isActive = key === currentGameMode;
                               return (
                                 <button
-                                  key={option.key}
+                                  key={key}
                                   type="button"
-                                  onClick={() => selectMode(option.key)}
-                                  className={`relative flex h-10 w-full items-center rounded-xl px-3 text-left ${
+                                  aria-pressed={isActive}
+                                  onClick={() => selectMode(key)}
+                                  className={`relative flex min-h-11 w-full items-center rounded-xl px-2 sm:px-3 text-left ${
                                     isActive ? "bg-white/[0.11]" : "bg-transparent hover:bg-white/[0.06]"
                                   }`}
                                 >
-                                  <span className={`text-[0.68rem] font-semibold uppercase tracking-[0.21em] ${isActive ? "text-white" : "text-white/65"}`}>
-                                    {option.label}
+                                  <span className={`text-[0.68rem] font-semibold uppercase tracking-[0.08em] sm:tracking-[0.15em] ${isActive ? "text-white" : "text-white/65"}`}>
+                                    {modes[key].label}
                                   </span>
                                 </button>
                               );
@@ -471,7 +383,7 @@ export default function GameSelectorApp({
               <div className="px-1 sm:px-2 flex items-center justify-between">
                 <div>
                   <p className="text-[0.62rem] font-semibold uppercase tracking-[0.3em] text-white/35">Now Playing (Solo)</p>
-                  <p className="font-display text-[1.25rem] leading-none tracking-[-0.03em] text-white sm:text-[1.65rem]">{activeModeLabel}</p>
+                  <p className="font-display text-[1.25rem] leading-none tracking-[-0.03em] text-white sm:text-[1.65rem]">{modes[currentGameMode].label}</p>
                 </div>
               </div>
 
@@ -485,7 +397,7 @@ export default function GameSelectorApp({
                 >
                   <RoundOrchestrator
                     modeKey={currentGameMode}
-                    createTarget={createTargetForCurrentMode}
+                    createTarget={modes[currentGameMode].createTarget}
                     renderMode={renderMode}
                   />
                 </motion.div>
